@@ -1,0 +1,52 @@
+"""Generates the PNG icons and the bundled guide. Usage: python3 tools/build_assets.py"""
+import struct, zipfile, zlib
+from pathlib import Path
+R = Path(__file__).resolve().parent.parent
+SHAPES = [((139,122,150),[(256,150),(376,110),(376,340),(256,402)]), ((238,235,242),[(256,150),(136,110),(136,340),(256,402)]),
+          ((232,104,63),[(300,135),(336,123),(336,262),(318,246),(300,274)])]
+def inside(x, y, p):
+    c = False
+    for (x1,y1),(x2,y2) in zip(p, p[1:]+p[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2-x1)*(y-y1)/(y2-y1)+x1: c = not c
+    return c
+def color(x, y):
+    c = (43,31,51)
+    for f, p in SHAPES:
+        if inside(x, y, p): c = f
+    return c
+def png(n):
+    rows = b''
+    for j in range(n):
+        rows += b'\0'
+        for i in range(n):
+            s = [color((i+a)*512/n, (j+b)*512/n) for a in (.17,.5,.83) for b in (.17,.5,.83)]
+            rows += bytes(sum(c[k] for c in s)//9 for k in range(3))
+    ch = lambda t, d: struct.pack('>I', len(d))+t+d+struct.pack('>I', zlib.crc32(t+d))
+    return b'\x89PNG\r\n\x1a\n'+ch(b'IHDR', struct.pack('>IIBBBBB', n, n, 8, 2, 0, 0, 0))+ch(b'IDAT', zlib.compress(rows, 9))+ch(b'IEND', b'')
+CH = [
+ ('Turning pages', '''<p>Tap or click the right side of the page to move forward and the left side to move back. Swiping, scrolling and the arrow keys work too. The middle of the page does nothing except close whatever panel is open, so it is a safe place to rest a thumb.</p>
+<p>The slider in the dock covers the whole book. Drag it and let go to land anywhere. After any long jump a <em>Return</em> button appears at the top, which takes you back to where you were reading.<a href="notes.xhtml#n1">[1]</a></p>
+<h2 id="keys">Keyboard</h2><ul><li>Left and right arrows turn the page, and so does the space bar.</li><li>Plus and minus change the text size.</li><li>T opens the contents. F fills the screen. Escape closes panels.</li></ul>'''),
+ ('Setting the type', '''<p>Open <em>Aa</em> to change how the page looks. Day, Sepia and Night recolour the page and the controls together. Sepia and Night also override colours set by the publisher, because dark text on a dark page helps nobody.</p>
+<p>On a wide window you can lay out two pages side by side. Choose <em>As published</em> under Typeface if you would rather see the fonts the book came with.</p>
+<h2 id="place">Keeping your place</h2><p>Quire remembers the first word on your page instead of a page number. When you change the size or rotate your phone, the pages are counted again and you stay with the same sentence.</p>'''),
+ ('Your shelf', '''<p>Books you add are stored by your browser on this device. They are never uploaded. Clearing the browser’s site data removes them, so keep your original files somewhere safe.</p>
+<p>Once Quire has loaded for the first time it works without a connection. Install it from the browser menu to give it its own window and icon.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" role="img" aria-label="Five books on a shelf"><path fill="#2b1f33" d="M40 20h26v84H40z"/><path fill="#e8683f" d="M70 34h20v70H70z"/><path fill="#8b7a96" d="M94 14h30v90H94z"/><path fill="#c9a24a" d="M128 40h18v64h-18z"/><path fill="#4d6b63" d="M156 30l24-7 22 77-24 7z"/><path fill="#6d6175" d="M20 104h280v5H20z"/></svg></figure>'''),
+]
+def guide():
+    page = lambda t, b: f'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>{t}</title><link rel="stylesheet" href="s.css"/></head><body>{b}</body></html>'
+    f = {'META-INF/container.xml':'<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="b/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
+         'b/s.css':'h1{font-size:1.9em;margin:0 0 1em}h2{font-size:1.25em;margin:1.6em 0 .5em}p{margin:0 0 .9em}figure{margin:2em 0}'}
+    for i,(t,b) in enumerate(CH,1): f[f'b/c{i}.xhtml'] = page(t, f'<h1>{t}</h1>{b}')
+    f['b/notes.xhtml'] = page('Notes', '<h1>Notes</h1><p id="n1">1. You just used a note link. Press Return at the top of the window to go back.</p>')
+    lis = ''.join(f'<li><a href="c{i}.xhtml">{t}</a>{s}</li>' for i,((t,_),s) in enumerate(zip(CH, ['<ol><li><a href="c1.xhtml#keys">Keyboard</a></li></ol>','<ol><li><a href="c2.xhtml#place">Keeping your place</a></li></ol>','']),1))
+    f['b/nav.xhtml'] = page('Contents', f'<nav epub:type="toc"><ol>{lis}<li><a href="notes.xhtml">Notes</a></li></ol></nav>')
+    ids = ['c1','c2','c3','notes']
+    f['b/book.opf'] = '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">quire-guide</dc:identifier><dc:title>A Short Guide to Quire</dc:title><dc:creator>Quire</dc:creator><dc:language>en</dc:language><meta property="dcterms:modified">2026-01-01T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="s.css" media-type="text/css"/>'+''.join(f'<item id="{x}" href="{x}.xhtml" media-type="application/xhtml+xml"{" properties=%ssvg%s" % (chr(34),chr(34)) if x=="c3" else ""}/>' for x in ids)+'</manifest><spine>'+''.join(f'<itemref idref="{x}"/>' for x in ids)+'</spine></package>'
+    with zipfile.ZipFile(R/'books/quire-guide.epub','w') as z:
+        z.writestr('mimetype','application/epub+zip')
+        for k,v in f.items(): z.writestr(k, v, zipfile.ZIP_DEFLATED)
+if __name__ == '__main__':
+    for n in (180,192,512): (R/f'icons/icon-{n}.png').write_bytes(png(n))
+    guide()

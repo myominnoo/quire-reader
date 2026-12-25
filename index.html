@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quire</title>
+<meta name="description" content="A quiet, offline EPUB reader.">
+<meta name="theme-color" content="#eeebf2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<svg hidden>
+  <defs>
+    <g id="i-back"><path d="M15 5l-7 7 7 7"/></g>
+    <g id="i-next"><path d="M9 5l7 7-7 7"/></g>
+    <g id="i-toc"><path d="M4 6h10M4 12h16M4 18h7"/></g>
+    <g id="i-full"><path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6"/></g>
+    <g id="i-shelf"><path d="M5 4v16M9 4v16M13 5l5 15M3 20h18"/></g>
+    <g id="i-undo"><path d="M9 6L4 11l5 5M4 11h10a5 5 0 010 10h-2"/></g>
+    <g id="i-bin"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></g>
+    <g id="i-close"><path d="M6 6l12 12M18 6L6 18"/></g>
+  </defs>
+</svg>
+
+<main id="library">
+  <header>
+    <h1>Quire</h1>
+    <button id="install" class="quiet" hidden>Install app</button>
+    <button class="solid" data-pick>Add EPUB</button>
+  </header>
+  <section id="empty" hidden>
+    <h2>Your shelf is empty</h2>
+    <p>Add an EPUB, or drop one anywhere on this page. Books stay on this device and open without a connection.</p>
+    <div><button class="solid" data-pick>Add EPUB</button><button id="sample" class="quiet">Open the short guide</button></div>
+  </section>
+  <ul id="shelf"></ul>
+</main>
+
+<main id="reader" hidden>
+  <header>
+    <button id="home" aria-label="Back to shelf" title="Back to shelf"><svg><use href="#i-shelf"/></svg></button>
+    <p><strong id="title"></strong><span id="chapter"></span></p>
+    <button id="undo" hidden><svg><use href="#i-undo"/></svg><span>Return</span></button>
+  </header>
+  <div id="stage"><div id="wait" role="status" hidden>Opening…</div></div>
+  <aside id="contents" aria-label="Contents" inert>
+    <div class="head"><h2>Contents</h2><button data-close aria-label="Close contents"><svg><use href="#i-close"/></svg></button></div>
+    <ol id="toc"></ol>
+  </aside>
+  <section id="type" aria-label="Text settings" inert>
+    <fieldset><legend>Light</legend><div class="seg swatches" data-set="theme">
+      <button value="light">Day</button><button value="sepia">Sepia</button><button value="dark">Night</button></div></fieldset>
+    <fieldset id="viewset"><legend>Pages</legend><div class="seg" data-set="view">
+      <button value="single">One</button><button value="double">Two</button></div></fieldset>
+    <fieldset><legend>Typeface</legend><div class="faces" data-set="font"></div></fieldset>
+    <label>Size <output id="size-out"></output><input id="size" type="range" min="12" max="36" step="1"></label>
+    <label>Line height <output id="leading-out"></output><input id="leading" type="range" min="1.1" max="2.4" step="0.1"></label>
+  </section>
+  <nav id="dock" aria-label="Reading controls">
+    <button id="b-toc" aria-label="Contents" title="Contents" aria-expanded="false"><svg><use href="#i-toc"/></svg></button>
+    <span class="turn">
+      <button id="prev" aria-label="Previous page" title="Previous page"><svg><use href="#i-back"/></svg></button>
+      <output id="pct">0%</output>
+      <button id="next" aria-label="Next page" title="Next page"><svg><use href="#i-next"/></svg></button>
+    </span>
+    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position in book">
+    <span class="sizes">
+      <button id="smaller" aria-label="Smaller text" title="Smaller text"><small>A</small></button>
+      <button id="larger" aria-label="Larger text" title="Larger text">A</button>
+    </span>
+    <button id="b-type" aria-label="Text settings" title="Text settings" aria-expanded="false"><i>Aa</i></button>
+    <button id="full" aria-label="Full screen" title="Full screen"><svg><use href="#i-full"/></svg></button>
+  </nav>
+</main>
+
+<div id="drop" hidden>Drop to add to your shelf</div>
+<p id="toast" role="status" hidden></p>
+<input id="file" type="file" accept=".epub,application/epub+zip" multiple hidden>
+</body>
+</html>
