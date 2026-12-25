@@ -2,6 +2,17 @@ import { resolve } from './epub.js';
 // Lays one chapter at a time out in CSS columns inside a script-free iframe.
 const SHELL = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; media-src blob: data:; font-src blob: data:; style-src 'unsafe-inline'"><style id="book"></style><style id="user"></style></head><body></body></html>`;
 
+export const COLORS = ['amber', 'moss', 'sky', 'rose'];
+const ABBR = /(^|[\s(\u201c"])(mr|mrs|ms|dr|prof|st|sr|jr|vs|etc|e\.g|i\.e|cf|no|fig|vol|pp?|[A-Z])\.\s*$/i;
+function sentences(text, lang) {
+  let parts;
+  try { parts = [...new Intl.Segmenter(lang || undefined, { granularity: 'sentence' }).segment(text)].map(x => x.segment); }
+  catch { parts = text.match(/[^.!?\u3002]+[.!?\u3002]*["'\u201d\u2019)]*\s*/g) || [text]; }
+  const out = []; let at = 0, join = false;
+  for (const p of parts) { if (join) out.at(-1)[1] = at + p.length; else out.push([at, at + p.length]); at += p.length; join = ABBR.test(p); }
+  return out;
+}
+
 export class Reader extends EventTarget {
   constructor(stage) {
     super();
@@ -30,7 +41,7 @@ export class Reader extends EventTarget {
         if (href) this.follow(href);
         return;
       }
-      if (d.getSelection().isCollapsed) this.tap(e.clientX + this.frame.offsetLeft);
+      if (d.getSelection().isCollapsed) this.tap(e.clientX + this.frame.offsetLeft, e.clientX, e.clientY);
     });
     this.stage.addEventListener('click', e => { if (e.target === this.stage) this.tap(e.clientX - this.stage.getBoundingClientRect().left); });
     for (const t of [d, this.stage]) {
@@ -49,9 +60,25 @@ export class Reader extends EventTarget {
         wait = Date.now() + 380; this.turn(delta > 0 ? 1 : -1);
       }, { passive: false });
     }
+    d.addEventListener('selectionchange', () => {
+      clearTimeout(this.sel);
+      this.sel = setTimeout(() => {
+        const sel = d.getSelection();
+        if (!this.flow || sel.isCollapsed || !sel.toString().trim()) return;
+        const r = sel.getRangeAt(0);
+        if (this.flow.contains(r.commonAncestorContainer)) this.emit('pick', this.trim(this.offset(r.startContainer, r.startOffset), this.offset(r.endContainer, r.endOffset)));
+      }, 300);
+    });
     d.addEventListener('keydown', e => this.dispatchEvent(new CustomEvent('key', { detail: e })));
   }
-  tap(x) {
+  emit(name, detail) { return this.dispatchEvent(new CustomEvent(name, { detail, cancelable: true })); }
+  tap(x, fx, fy) {
+    if (!this.emit('tap')) return;
+    if (fx != null) {
+      const hit = this.marks?.find(m => this.touches(m.s, m.e, fx, fy, 2));
+      if (hit) { this.emit('hit', hit.id); return; }
+      if (this.marking) { const s = this.sentenceAt(fx, fy); if (s) this.emit('pick', s); return; }
+    }
     const w = this.stage.clientWidth;
     if (x < w * .3) this.turn(-1); else if (x > w * .7) this.turn(1);
     else this.dispatchEvent(new Event('middle'));
@@ -91,6 +118,69 @@ export class Reader extends EventTarget {
     else this.page = at.c ? this.pageAtChar(at.c) : 0;
     this.paint();
   }
+  /* Text positions: offsets count characters through the chapter's text nodes. */
+  get text() { return this.flow.textContent; }
+  offset(node, o) { const r = this.doc.createRange(); r.setStart(this.flow, 0); r.setEnd(node, o); return r.toString().length; }
+  range(s, e) {
+    const w = this.doc.createTreeWalker(this.flow, 4), r = this.doc.createRange(); let n, at = 0, begun;
+    while ((n = w.nextNode())) {
+      const end = at + n.data.length;
+      if (!begun && s < end) { r.setStart(n, s - at); begun = true; }
+      if (begun && e <= end) { r.setEnd(n, e - at); return r; }
+      at = end;
+    }
+    return null;
+  }
+  trim(s, e) {
+    const t = this.text;
+    while (s < e && /\s/.test(t[s])) s++;
+    while (e > s && /\s/.test(t[e - 1])) e--;
+    return { i: this.index, s, e, quote: t.slice(s, e).replace(/\s+/g, ' ') };
+  }
+  touches(s, e, x, y, slop) { return [...(this.range(s, e)?.getClientRects() || [])].some(r => x >= r.left - slop && x <= r.right + slop && y >= r.top - slop && y <= r.bottom + slop); }
+  block(node) {
+    let el = node.nodeType === 1 ? node : node.parentElement;
+    while (el !== this.flow && /^(inline|contents|ruby)/.test(getComputedStyle(el).display)) el = el.parentElement;
+    return el;
+  }
+  sentenceAt(x, y) {
+    const d = this.doc, c = d.caretPositionFromPoint?.(x, y) || d.caretRangeFromPoint?.(x, y);
+    const node = c?.offsetNode || c?.startContainer;
+    if (!node || node.nodeType !== 3 || !this.flow.contains(node)) return null;
+    const at = this.offset(node, c.offset ?? c.startOffset), el = this.block(node);
+    const base = this.offset(el, 0);
+    for (const [s, e] of sentences(el.textContent, this.book.lang)) {
+      if (at > base + e) continue;
+      if (at === base + e && !this.touches(base + s, base + e, x, y, 1)) continue;
+      const p = this.trim(base + s, base + e);
+      return p.quote && this.touches(p.s, p.e, x, y, 14) ? p : null;
+    }
+    return null;
+  }
+  passage(s) { const r = this.range(s, s + 1); return r ? this.block(r.startContainer).textContent.replace(/\s+/g, ' ').trim().slice(0, 4000) : ''; }
+  pageText() { return this.text.slice(this.charAtPage(), this.page + 1 < this.pages ? this.charAtPage(this.page + 1) : undefined).replace(/\s+/g, ' ').trim(); }
+  // Paints with the CSS Highlight API, so the book's own markup is never touched.
+  setMarks(marks, active) {
+    this.marks = marks.filter(m => m.i === this.index);
+    const win = this.frame.contentWindow, reg = win.CSS?.highlights;
+    if (!reg || !this.flow) return;
+    reg.clear();
+    const paint = (name, list, level) => {
+      const rs = list.map(m => this.range(m.s, m.e)).filter(Boolean);
+      if (rs.length) { const h = new win.Highlight(...rs); h.priority = level; reg.set(name, h); }
+    };
+    for (const c of COLORS) paint('q-' + c, this.marks.filter(m => m.color === c), 0);
+    paint('q-note', this.marks.filter(m => m.note), 1);
+    if (active?.i === this.index) paint('q-active', [active], 2);
+  }
+  // Where a passage sits on the visible page, in window coordinates.
+  spot(s, e) {
+    const f = this.frame.getBoundingClientRect();
+    const rs = [...(this.range(s, e)?.getClientRects() || [])].filter(r => r.right > 0 && r.left < f.width && r.width);
+    if (!rs.length) return null;
+    const top = Math.min(...rs.map(r => r.top)), bottom = Math.max(...rs.map(r => r.bottom));
+    return { x: f.left + (Math.min(...rs.map(r => r.left)) + Math.max(...rs.map(r => r.right))) / 2, top: f.top + top, bottom: f.top + bottom };
+  }
   layout() {
     const s = this.settings, W = this.stage.clientWidth, H = this.stage.clientHeight;
     const cols = s.view === 'double' && W >= 700 ? 2 : 1, gap = W < 600 ? 44 : 72;
@@ -107,6 +197,8 @@ export class Reader extends EventTarget {
       ${F} p{orphans:2;widows:2}
       ${F} :is(img,svg,video){max-width:100%!important;max-height:${h - 8}px!important;object-fit:contain;break-inside:avoid}
       ${F} :is(h1,h2,h3,h4){break-after:avoid;line-height:1.25}
+      ::highlight(q-amber){background-color:#f2b53d70}::highlight(q-moss){background-color:#6fae6a70}::highlight(q-sky){background-color:#5aa3d870}::highlight(q-rose){background-color:#e2799a70}
+      ::highlight(q-note){text-decoration:underline dotted 2px}::highlight(q-active){background-color:${link};color:${s.theme === 'dark' ? '#24120b' : '#fff'}}
       ${F} pre{white-space:pre-wrap} ${F} table{max-width:100%}
       ${F} a{color:${link}!important}
       ${s.font === 'book' ? '' : `${F}, ${F} :not(pre,code,kbd,samp,svg,svg *){font-family:${s.stack}!important}`}
@@ -137,9 +229,9 @@ export class Reader extends EventTarget {
     const b = r.getClientRects()[0] || r.getBoundingClientRect();
     return this.x(b);
   }
-  charAtPage() {
-    const ns = this.nodes(), left = this.page * this.step - 2;
-    if (!ns.length || !this.page) return 0;
+  charAtPage(page = this.page) {
+    const ns = this.nodes(), left = page * this.step - 2;
+    if (!ns.length || !page) return 0;
     const first = (n, ok) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; ok(m) ? hi = m : lo = m + 1; } return lo; };
     const k = first(ns.length, m => this.xOf(ns[m].n, 0) >= left);
     if (k > 0) {

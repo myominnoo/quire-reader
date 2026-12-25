@@ -6,28 +6,32 @@ export const resolve = (href, base) => {
 };
 const byName = (node, name) => [...node.getElementsByTagNameNS('*', name)];
 
+// Reads only the parts it needs, so scanning a folder of large books stays cheap.
 class Zip {
-  constructor(buf) {
-    const v = new DataView(buf);
-    let e = buf.byteLength - 22;
-    const stop = Math.max(0, e - 65535);
-    while (e >= stop && v.getUint32(e, true) !== 0x06054b50) e--;
-    if (e < stop || e < 0) throw new Error('This file is not a valid EPUB.');
-    this.buf = buf; this.v = v; this.files = new Map();
-    let p = v.getUint32(e + 16, true);
-    for (let n = v.getUint16(e + 10, true); n > 0; n--) {
-      if (v.getUint32(p, true) !== 0x02014b50) throw new Error('This EPUB is damaged.');
+  static async open(file) {
+    const z = new Zip(), base = Math.max(0, file.size - 65557);
+    const tail = new DataView(await file.slice(base).arrayBuffer());
+    let e = tail.byteLength - 22;
+    while (e >= 0 && tail.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('This file is not a valid EPUB.');
+    const size = tail.getUint32(e + 12, true), at = tail.getUint32(e + 16, true);
+    const buf = await file.slice(at, at + size).arrayBuffer(), v = new DataView(buf);
+    z.file = file; z.files = new Map();
+    for (let n = tail.getUint16(e + 10, true), p = 0; n > 0; n--) {
+      if (p + 46 > buf.byteLength || v.getUint32(p, true) !== 0x02014b50) throw new Error('This EPUB is damaged.');
       const nl = v.getUint16(p + 28, true);
       const name = td.decode(new Uint8Array(buf, p + 46, nl));
-      this.files.set(name, { method: v.getUint16(p + 10, true), csize: v.getUint32(p + 20, true), size: v.getUint32(p + 24, true), at: v.getUint32(p + 42, true) });
+      z.files.set(name, { method: v.getUint16(p + 10, true), csize: v.getUint32(p + 20, true), size: v.getUint32(p + 24, true), at: v.getUint32(p + 42, true) });
       p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
     }
+    return z;
   }
   async blob(name, type = '') {
     const f = this.files.get(name);
     if (!f) return null;
-    const start = f.at + 30 + this.v.getUint16(f.at + 26, true) + this.v.getUint16(f.at + 28, true);
-    const raw = new Blob([new Uint8Array(this.buf, start, f.csize)], { type });
+    const h = new DataView(await this.file.slice(f.at, f.at + 30).arrayBuffer());
+    const start = f.at + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+    const raw = this.file.slice(start, start + f.csize, type);
     if (f.method === 0) return raw;
     if (f.method !== 8) throw new Error('This EPUB uses an unsupported compression method.');
     const out = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
@@ -43,10 +47,24 @@ function parseDoc(s) {
   return d.getElementsByTagName('parsererror').length ? new DOMParser().parseFromString(s, 'text/html') : d;
 }
 
+const strip = doc => ['script', 'iframe', 'object', 'embed', 'base', 'form'].flatMap(n => byName(doc, n)).forEach(n => n.remove());
+const bodyOf = doc => doc.body || byName(doc, 'body')[0] || doc.documentElement;
+function fold(s) {
+  let text = ''; const map = [];
+  for (let k = 0; k < s.length; k++) {
+    let c = s[k];
+    if (c === '\u00ad') continue;
+    if (/\s/.test(c)) { if (!text || text.endsWith(' ')) continue; c = ' '; }
+    else if (/[\u2018\u2019]/.test(c)) c = "'"; else if (/[\u201c\u201d]/.test(c)) c = '"';
+    text += c; map.push(k);
+  }
+  return { text, map };
+}
+
 export class Epub {
-  static async open(blob) {
+  static async open(blob, metaOnly) {
     const b = new Epub();
-    b.zip = new Zip(await blob.arrayBuffer());
+    b.zip = await Zip.open(blob);
     b.urls = new Map();
     const enc = await b.zip.text('META-INF/encryption.xml');
     if (enc && byName(parseXML(enc), 'EncryptionMethod').some(m => !/obfuscation|RC$/i.test(m.getAttribute('Algorithm') || '')))
@@ -60,6 +78,7 @@ export class Epub {
     b.title = meta('title')[0] || 'Untitled';
     b.author = meta('creator').join(', ');
     b.lang = meta('language')[0] || '';
+    if (metaOnly) return b;
     b.types = new Map();
     const items = new Map();
     for (const it of byName(opf, 'item')) {
@@ -140,7 +159,7 @@ export class Epub {
   async chapter(i) {
     const path = this.spine[i].path;
     const doc = parseDoc(await this.zip.text(path));
-    byName(doc, 'script').concat(['iframe', 'object', 'embed', 'base', 'form'].flatMap(n => byName(doc, n))).forEach(n => n.remove());
+    strip(doc);
     let css = '';
     for (const n of [...doc.querySelectorAll('link, style')]) {
       if (n.localName === 'style') css += await this.css(n.textContent, path) + '\n';
@@ -150,7 +169,7 @@ export class Epub {
       }
       n.remove();
     }
-    const body = doc.body || byName(doc, 'body')[0] || doc.documentElement;
+    const body = bodyOf(doc);
     await Promise.all([body, ...body.querySelectorAll('*')].map(async el => {
       for (const a of [...el.attributes]) {
         if (/^on/i.test(a.name)) el.removeAttribute(a.name);
@@ -163,6 +182,23 @@ export class Epub {
       }
     }));
     return { css, body, path };
+  }
+  // The same text the reader lays out, so character offsets match between the two.
+  async text(i) {
+    const doc = parseDoc(await this.zip.text(this.spine[i].path));
+    strip(doc); doc.querySelectorAll('link, style').forEach(n => n.remove());
+    return bodyOf(doc).textContent;
+  }
+  // Finds a quotation, ignoring spacing and quote-mark style. Returns { i, s, e } or null.
+  async find(quote, near = 0) {
+    const want = fold(quote.trim()).text;
+    if (!want) return null;
+    const order = [near, ...this.spine.keys()].filter((x, k) => x < this.spine.length && (!k || x !== near));
+    for (const i of order) {
+      const { text, map } = fold(await this.text(i)), at = text.indexOf(want);
+      if (at >= 0) return { i, s: map[at], e: map[at + want.length - 1] + 1 };
+    }
+    return null;
   }
   close() { this.urls.forEach(p => p.then(u => u && URL.revokeObjectURL(u))); this.urls.clear(); }
 }

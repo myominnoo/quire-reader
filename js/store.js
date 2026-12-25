@@ -1,9 +1,14 @@
 // Books and reading positions live in IndexedDB; nothing leaves the device.
 let db;
 const open = () => db ||= new Promise((ok, no) => {
-  const r = indexedDB.open('quire', 1);
-  r.onupgradeneeded = () => { r.result.createObjectStore('books', { keyPath: 'id' }); r.result.createObjectStore('files'); };
-  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  const r = indexedDB.open('quire', 2);
+  r.onupgradeneeded = e => {
+    const d = r.result;
+    if (e.oldVersion < 1) { d.createObjectStore('books', { keyPath: 'id' }); d.createObjectStore('files'); }
+    if (e.oldVersion < 2) { d.createObjectStore('notes', { keyPath: 'id' }).createIndex('book', 'book'); d.createObjectStore('kv'); }
+  };
+  r.onblocked = () => no(new Error('Quire was updated. Close its other tabs, then reload.'));
+  r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); db = null; }; ok(r.result); }; r.onerror = () => no(r.error);
 });
 const run = async (stores, mode, fn) => {
   const d = await open();
@@ -21,3 +26,9 @@ export const patch = (id, change) => run(['books'], 'readwrite', t => {
   r.onsuccess = () => r.result && s.put({ ...r.result, ...change });
 });
 export const remove = id => run(['books', 'files'], 'readwrite', t => { t.objectStore('files').delete(id); t.objectStore('books').delete(id); });
+
+export const notes = book => run(['notes'], 'readonly', t => t.objectStore('notes').index('book').getAll(book));
+export const allNotes = () => run(['notes'], 'readonly', t => t.objectStore('notes').getAll());
+export const putNotes = list => run(['notes'], 'readwrite', t => { const s = t.objectStore('notes'); list.forEach(n => s.put(n)); });
+export const kv = key => run(['kv'], 'readonly', t => t.objectStore('kv').get(key));
+export const setKv = (key, value) => run(['kv'], 'readwrite', t => { value === undefined ? t.objectStore('kv').delete(key) : t.objectStore('kv').put(value, key); });

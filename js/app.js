@@ -1,6 +1,10 @@
 import { Epub } from './epub.js';
 import { Reader } from './reader.js';
 import * as store from './store.js';
+import { initFolder } from './folder.js';
+import { initNotes } from './annotate.js';
+import { initChat } from './chat.js';
+import { initBridge, sharePage, sync } from './bridge.js';
 
 const $ = s => document.querySelector(s), root = document.documentElement;
 const FACES = {
@@ -80,6 +84,8 @@ async function openBook(id) {
     }));
     showSettings();
     await reader.open(b, full(), rec.pos);
+    if (job !== opening) return;
+    await notes.load();
     store.patch(id, { opened: Date.now() });
   } catch (e) { if (job === opening) { leave(); fail(e); } }
 }
@@ -87,7 +93,7 @@ function fail(e) { console.error(e); toast(e.message || 'Something went wrong wi
 function mark(pos) { back = pos; $('#undo').hidden = false; }
 function jump(go) { mark(reader.position()); return go().catch(fail); }
 function leave() {
-  save(); opening++; reader.job++; panel(); book?.close(); book = bookId = null; reader.shown = null;
+  save(); notes.close(); chat.reset(); opening++; reader.job++; panel(); book?.close(); book = bookId = null; reader.shown = null;
   $('#reader').hidden = true; $('#library').hidden = false; document.title = 'Quire';
   if (document.fullscreenElement) document.exitFullscreen();
   if (location.hash) history.replaceState(null, '', location.pathname);
@@ -120,11 +126,11 @@ if (!document.fullscreenEnabled) $('#full').hidden = true;
 const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.();
 $('#full').onclick = fullscreen;
 function keys(e) {
-  if (!book || e.metaKey || e.ctrlKey || e.altKey || e.target.localName === 'input') return;
+  if (!book || e.metaKey || e.ctrlKey || e.altKey || /^(input|textarea|select)$/.test(e.target.localName)) return;
   const onButton = e.target.closest?.('button');
   const act = { ArrowRight: () => reader.turn(1), PageDown: () => reader.turn(1), ArrowLeft: () => reader.turn(-1), PageUp: () => reader.turn(-1),
     ' ': onButton ? null : () => reader.turn(e.shiftKey ? -1 : 1), '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1),
-    f: fullscreen, t: () => panel('#contents'), Escape: () => panel() }[e.key];
+    f: fullscreen, t: () => panel('#contents'), m: pen, Escape: () => { if (!notes.close()) panel(); } }[e.key];
   if (act) { e.preventDefault(); act(); }
 }
 addEventListener('keydown', keys);
@@ -132,6 +138,31 @@ document.addEventListener('visibilitychange', () => document.hidden && save());
 addEventListener('pagehide', save);
 const route = () => { const id = location.hash.slice(1); if (id) { if (id !== bookId) { save(); openBook(id); } } else if (!$('#reader').hidden) leave(); };
 addEventListener('hashchange', route);
+
+/* Highlights, notes and AI */
+let chosen = null, pt;
+const chapterName = () => $('#chapter').textContent;
+const notes = initNotes({
+  reader, toast, jump, sync: () => sync(), current: () => ({ id: bookId, book }), ask: a => { panel(); chat.open(a); },
+  picked: a => { chosen = a; if (a) { panel(); $('#toast').hidden = true; } share(); },
+});
+const chat = initChat({
+  toast, addNote: (a, text) => notes.addNote(a, text),
+  context: a => ({ at: a, quote: a.quote, title: book.title, author: book.author, chapter: chapterName(), passage: reader.passage(a.s) }),
+});
+function share() {
+  clearTimeout(pt);
+  pt = setTimeout(() => { if (book && reader.shown === book) sharePage({ book_id: bookId, title: book.title, author: book.author, chapter: chapterName(), percent: Math.round(reader.progress() * 100), selected: chosen?.quote || null, page_text: reader.pageText() }); }, 500);
+}
+initBridge(async () => { await notes.load(); share(); });
+reader.addEventListener('tap', e => { if (notes.close()) e.preventDefault(); });
+reader.addEventListener('moved', share);
+function pen() { reader.marking = !reader.marking; $('#pen').setAttribute('aria-pressed', reader.marking); if (reader.marking) toast('Tap a sentence to mark it. Swipe or use the arrows to turn pages.'); else notes.close(); }
+$('#pen').onclick = pen; $('#b-chat').onclick = () => { panel(); chat.toggle(); };
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('#toc').hidden = b.dataset.tab !== 'toc'; $('#notes-pane').hidden = b.dataset.tab !== 'notes';
+});
 
 /* Shelf */
 async function shelf() {
@@ -145,7 +176,11 @@ async function shelf() {
     open.append(cover, el('b', '', b.title), el('span', 'by', b.author)); open.onclick = () => location.hash = b.id;
     const bar = el('progress'); bar.value = b.pct || 0; bar.setAttribute('aria-label', 'Read');
     const del = el('button', 'del'); del.innerHTML = '<svg><use href="#i-bin"/></svg>'; del.title = 'Remove'; del.setAttribute('aria-label', `Remove ${b.title}`);
-    del.onclick = async () => { if (confirm(`Remove “${b.title}” and your place in it from this device?`)) { await store.remove(b.id); shelf(); } };
+    del.onclick = async () => { if (confirm(`Remove “${b.title}”, your place, highlights and notes from this device?`)) {
+      const t = Date.now(), gone = await store.notes(b.id);
+      await store.putNotes(gone.map(n => ({ ...n, deleted: true, dirty: true, updated: Math.max(t, n.updated + 1) })));
+      await store.remove(b.id); sync(); shelf();
+    } };
     li.append(open, bar, del); return li;
   }));
 }
@@ -162,7 +197,9 @@ async function addFiles(files) {
   }
   if (added) navigator.storage?.persist?.();
   if (added === 1 && files.length === 1) location.hash = last; else await shelf();
+  sync(); return last;
 }
+initFolder({ addFiles, toast, openId: id => location.hash = id });
 document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => $('#file').click());
 $('#file').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
 $('#sample').onclick = async () => {
