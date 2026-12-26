@@ -6,7 +6,7 @@
 
 It listens on this computer only. Highlights are kept in ~/.quire/bridge.sqlite3.
 """
-import argparse, json, mimetypes, re, sqlite3, sys, threading, time, urllib.error, urllib.request, uuid
+import argparse, http.client, json, mimetypes, re, sqlite3, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -131,6 +131,28 @@ def mcp(store, m):
     return {**out, 'error': {'code': -32601, 'message': f'Unknown method: {method}'}}
 
 
+# ---------- Finding AI servers ----------
+# Usual ports: Llama app, llama.cpp, Ollama, LM Studio. lsof (macOS, most Linux) also finds llama servers on any other port.
+AI_PORTS = (9931, 8080, 11434, 1234)
+seen = (0, AI_PORTS)
+
+def ai_ports():
+    global seen
+    if time.monotonic() - seen[0] < 3 and seen[0]: return seen[1]
+    try: out = subprocess.run(['lsof', '-nP', '-a', '-iTCP', '-sTCP:LISTEN', '-c', 'llama', '-c', 'ollama', '-FpRn'], capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError): out = ''
+    procs, pid = {}, None
+    for line in out.splitlines():
+        if line[0] == 'p': pid = line[1:]; procs[pid] = ['', []]
+        elif line[0] == 'R': procs[pid][0] = line[1:]
+        elif line[0] == 'n' and (m := re.search(r':(\d+)$', line)): procs[pid][1].append(int(m[1]))
+    # A server that manages several models starts a child per model; only the parent should be used.
+    found = [p for parent, ports in procs.values() if parent not in procs for p in ports]
+    child = {p for parent, ports in procs.values() if parent in procs for p in ports}
+    seen = (time.monotonic(), tuple(dict.fromkeys([*(p for p in AI_PORTS if p not in child), *found])))
+    return seen[1]
+
+
 # ---------- HTTP ----------
 class Handler(BaseHTTPRequestHandler):
     store = ai = None
@@ -168,7 +190,8 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(urlsplit(self.path).path)
         if not self.origin_ok(): return self.json({'error': 'This site may not use the bridge.'}, 403)
         try:
-            if path.startswith('/api/ai/v1/'): return self.proxy(path[len('/api/ai/v1/'):], body)
+            if path == '/api/ai/servers': return self.json({'servers': ['custom'] if self.ai else list(ai_ports())})
+            if path.startswith('/api/ai/'): return self.proxy(path[len('/api/ai/'):], body)
             if path == '/api/hello': return self.json({'app': 'quire-bridge', 'id': self.store.get('id')})
             if path == '/mcp':
                 if body is None: return self.json({'error': 'POST only'}, 405)
@@ -193,24 +216,26 @@ class Handler(BaseHTTPRequestHandler):
         b = f.read_bytes(); self.head(200, kind, len(b)); self.wfile.write(b)
 
     def proxy(self, rest, body):
+        port, _, rest = rest.partition('/v1/')
         if rest not in ('models', 'chat/completions'): return self.json({'error': 'Not found'}, 404)
-        for base in [self.ai] if self.ai else ['http://127.0.0.1:11434/v1', 'http://127.0.0.1:1234/v1']:
-            req = urllib.request.Request(f'{base}/{rest}', body, {'Content-Type': 'application/json'})
-            try: r = urllib.request.urlopen(req, timeout=300)
-            except urllib.error.HTTPError as e: r = e
-            except (urllib.error.URLError, OSError): continue
-            with r:
-                self.head(r.status, r.headers.get('Content-Type', 'application/json'))
-                while chunk := r.read1(65536): self.wfile.write(chunk); self.wfile.flush()
-            return
-        self.json({'error': 'No local AI is running. Start Ollama or LM Studio, then try again.'}, 502)
+        # Only AI servers are reachable, never any other port on this computer.
+        if port == 'custom' and self.ai: base = self.ai
+        elif not self.ai and port.isdecimal() and int(port) in ai_ports(): base = f'http://127.0.0.1:{int(port)}/v1'
+        else: return self.json({'error': 'No AI server is known at that address.'}, 404)
+        req = urllib.request.Request(f'{base}/{rest}', body, {'Content-Type': 'application/json'})
+        try: r = urllib.request.urlopen(req, timeout=600 if body else 5)
+        except urllib.error.HTTPError as e: r = e
+        except (OSError, http.client.HTTPException): return self.json({'error': 'The local AI is not answering. Check that it is still running.'}, 502)
+        with r:
+            self.head(r.status, r.headers.get('Content-Type', 'application/json'))
+            while chunk := r.read1(65536): self.wfile.write(chunk); self.wfile.flush()
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--stdio', action='store_true', help='speak MCP over stdio')
     ap.add_argument('--port', type=int, default=8321)
-    ap.add_argument('--ai', help='OpenAI-compatible address, e.g. http://127.0.0.1:1234/v1 (default: find Ollama or LM Studio)')
+    ap.add_argument('--ai', help='OpenAI-compatible address, e.g. http://127.0.0.1:1234/v1 (default: find Llama, Ollama and LM Studio)')
     ap.add_argument('--data', type=Path, default=Path.home() / '.quire' / 'bridge.sqlite3')
     o = ap.parse_args()
     Handler.store, Handler.ai = Store(o.data), o.ai and o.ai.rstrip('/')

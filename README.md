@@ -25,11 +25,13 @@ Not supported: DRM-protected books, and exact fixed-layout pages (comics, pictur
 
 ## Local AI
 
-`tools/quire_bridge.py` runs on your computer (Python 3.9+, no packages). It serves the app, passes chat questions to Ollama or LM Studio, and offers your notes to AI tools over MCP. It accepts connections from this computer only.
+`tools/quire_bridge.py` runs on your computer (Python 3.9+, no packages). It serves the app, finds and passes chat questions to a local AI (Llama, llama.cpp, Ollama or LM Studio), and offers your notes to AI tools over MCP. It accepts connections from this computer only.
 
-1. Start Ollama or LM Studio's local server, with a model installed.
-2. Run `python3 tools/quire_bridge.py`. For another OpenAI-compatible server, add `--ai http://127.0.0.1:PORT/v1`.
-3. In Quire, open a book, tap the chat icon, then **Connection** and **Connect**.
+1. Start your AI server, with a model installed.
+2. Run `python3 tools/quire_bridge.py`. A llama.cpp server is found on any port. For another OpenAI-compatible server, add `--ai http://127.0.0.1:PORT/v1`.
+3. In Quire, open a book and tap the chat icon. It connects by itself, and keeps looking while the chat is open. **Connection** lists the models of every server found. Until you choose one, Quire uses a model that is already loaded, or else the smallest whose size the server reports.
+
+Without the bridge, Quire tries the usual ports from the browser: 9931 (Llama app), 8080 (llama.cpp), 11434 (Ollama) and 1234 (LM Studio). This depends on the server and browser allowing it.
 
 MCP address for clients that support HTTP: `http://localhost:8321/mcp`. For clients that launch the server themselves:
 

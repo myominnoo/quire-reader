@@ -1,5 +1,5 @@
 // Network first so updates arrive at once; the cache covers every offline load.
-const CACHE = 'quire-2';
+const CACHE = 'quire-3';
 const SHELL = ['./', 'app.css', 'js/app.js', 'js/epub.js', 'js/reader.js', 'js/store.js', 'js/folder.js', 'js/annotate.js', 'js/chat.js', 'js/bridge.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'books/quire-guide.epub'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('quire-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
