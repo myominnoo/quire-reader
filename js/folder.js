@@ -1,5 +1,5 @@
-// Finds every EPUB under a folder the reader picks. Books are read in place and only copied to the shelf when opened.
-import { Epub } from './epub.js';
+// Finds every EPUB and PDF under a folder the reader picks. Books are read in place and only copied to the shelf when opened.
+import { openBook, BOOK } from './book.js';
 import * as store from './store.js';
 import { ask } from './dialog.js';
 const $ = s => document.querySelector(s);
@@ -13,7 +13,7 @@ export function initFolder({ addFiles, toast, changed, listed }) {
     for await (const h of dir.values()) {
       if (h.name.startsWith('.')) continue;
       if (h.kind === 'directory') yield* walk(h, base + h.name + '/');
-      else if (/\.epub$/i.test(h.name)) yield [base + h.name, h];
+      else if (BOOK.test(h.name)) yield [base + h.name, h];
     }
   }
   // Notes are written beside the books, so ask for both; reading alone is enough to open a book.
@@ -35,20 +35,20 @@ export function initFolder({ addFiles, toast, changed, listed }) {
     working = true; listed(); status(`Scanning ${name}…`);
     try {
       const todo = [];
-      for await (const [path, get] of source) { todo.push([path, get]); if (todo.length % 25 === 0) status(`Found ${todo.length} EPUBs…`); }
+      for await (const [path, get] of source) { todo.push([path, get]); if (todo.length % 25 === 0) status(`Found ${todo.length} books…`); }
       let done = 0;
       await Promise.all(Array.from({ length: 4 }, async () => {
         for (let next; (next = todo.pop()) && job === scan;) {
-          const [path, get] = next, rec = { path, title: path.split('/').pop().replace(/\.epub$/i, ''), author: '' };
+          const [path, get] = next, rec = { path, title: path.split('/').pop().replace(BOOK, ''), author: '' };
           try {
             const f = get.getFile ? await get.getFile() : get, was = old.get(path);
             if (!get.getFile) seen.set(path, f);
             Object.assign(rec, { size: f.size, time: f.lastModified });
             if (was && was.size === rec.size && was.time === rec.time && !was.error && 'cover' in was) Object.assign(rec, was);
-            else { const b = await Epub.open(f, true); rec.title = b.title; rec.author = b.author; rec.cover = await thumb(await b.cover()); if (was?.book && was.size === rec.size) rec.book = was.book; }
+            else { const b = await openBook(f, { name: path.split('/').pop(), metaOnly: true }); try { rec.title = b.title; rec.author = b.author; rec.cover = await thumb(await b.cover()); } finally { b.close(); } if (was?.book && was.size === rec.size) rec.book = was.book; }
           } catch (e) { rec.error = e.message || 'This file could not be read.'; }
           files.push(rec);
-          if (++done % 10 === 0) status(`Read ${done} EPUBs…`);
+          if (++done % 10 === 0) status(`Read ${done} books…`);
         }
       }));
       if (job !== scan) return;
@@ -61,7 +61,7 @@ export function initFolder({ addFiles, toast, changed, listed }) {
   const status = t => { $('#folder').classList.toggle('scanning', working); $('#folder-info').hidden = !t; $('#folder-info').textContent = t; };
   function draw() {
     const n = folder?.files.length;
-    status(!folder ? 'Choose the folder where you keep your EPUBs. Your notes are saved there too.' : `${n} EPUB${n === 1 ? '' : 's'}`);
+    status(!folder ? 'Choose the folder where you keep your EPUBs and PDFs. Your notes are saved there too.' : `${n} book${n === 1 ? '' : 's'}`);
     $('#rescan').hidden = $('#forget').hidden = !folder; $('#pick-dir span').textContent = folder ? 'Change' : 'Choose folder'; $('#pick-dir use').setAttribute('href', folder ? '#i-folder-pen' : '#i-folder-open');
     listed();
   }
@@ -83,7 +83,7 @@ export function initFolder({ addFiles, toast, changed, listed }) {
     catch (e) { if (e.name !== 'AbortError') toast(e.message); }
   }
   input.onchange = () => {
-    const fs = [...input.files].filter(f => /\.epub$/i.test(f.name) && !f.webkitRelativePath.split('/').some(p => p.startsWith('.')));
+    const fs = [...input.files].filter(f => BOOK.test(f.name) && !f.webkitRelativePath.split('/').some(p => p.startsWith('.')));
     const name = input.files[0]?.webkitRelativePath.split('/')[0] || 'Folder';
     input.value = '';
     run(name, null, fs.map(f => [f.webkitRelativePath.split('/').slice(1).join('/'), f]));
@@ -111,15 +111,15 @@ export function initFolder({ addFiles, toast, changed, listed }) {
     if (now === 'prompt') { await allowed(); if (await access() === 'granted') return true; toast(`Notes were not saved. Quire needs permission to change files in “${folder.name}”.`); return false; }
     const title = 'Where should your notes go?';
     if (now === 'unsupported') { await ask({ title, text: 'This browser can’t save files into a folder, so this note was not saved. Open Quire in Chrome or Edge on a computer to keep notes.', no: 'OK' }); return false; }
-    return await ask({ title, text: 'Quire saves highlights and notes as Markdown files in a folder you choose, named after each book. Pick the folder where you keep your EPUBs and each file goes beside its book.',
+    return await ask({ title, text: 'Quire saves highlights and notes as Markdown files in a folder you choose, named after each book. Pick the folder where you keep your books and each file goes beside its book.',
       yes: 'Choose folder', no: 'Not now', icon: 'folder-open', act: async () => !!await pick() }) && await access() === 'granted';
   }
   const clean = t => t.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 120) || 'Book';
-  // The EPUB's own path in the folder, or its file name at the top level when it came from elsewhere.
+  // The book's own path in the folder, or its file name at the top level when it came from elsewhere.
   async function path(id, rec, book) {
     const size = (await store.file(id))?.size, name = rec?.name;
     const same = folder.files.filter(f => f.size === size && f.title === book.title);
-    return (folder.files.find(f => f.book === id) || same.find(f => f.path.split('/').pop() === name) || same[0])?.path || clean((name || book.title).replace(/\.epub$/i, '')) + '.epub';
+    return (folder.files.find(f => f.book === id) || same.find(f => f.path.split('/').pop() === name) || same[0])?.path || clean((name || book.title).replace(BOOK, '')) + (book.fixed ? '.pdf' : '.epub');
   }
   return { access, ready, path, open, files: () => folder?.files || [], busy: () => working, root: () => folder.handle, name: () => folder?.name };
 }

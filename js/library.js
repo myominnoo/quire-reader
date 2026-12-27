@@ -76,7 +76,7 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast }) {
     const bare = !items.length && !folder.busy();
     $('#empty').hidden = !bare || inNotes;
     flip($('#shelf'), 'key', () => $('#shelf').replaceChildren(...list.map(b => { if (!tiles.has(b.key)) tiles.set(b.key, tile(b)); return tiles.get(b.key); })));
-    const say = bare || inNotes || list.length ? '' : q ? 'No books match.' : folder.busy() ? 'Reading your folder…' : view.status === 'done' ? 'Books you finish appear here.' : view.status === 'reading' ? 'Books you have started appear here.' : 'No EPUBs found here.';
+    const say = bare || inNotes || list.length ? '' : q ? 'No books match.' : folder.busy() ? 'Reading your folder…' : view.status === 'done' ? 'Books you finish appear here.' : view.status === 'reading' ? 'Books you have started appear here.' : 'No books found here.';
     $('#none').textContent = say; $('#none').hidden = !say;
     if (inNotes || q) allNotes(q, inNotes); else { $('#all-notes').hidden = true; }
   }
@@ -100,7 +100,7 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast }) {
   async function remove(b) {
     const old = await store.notes(b.rec.id);
     const kept = old.some(n => !n.deleted) ? 'Its notes have not been moved to a folder yet and will be deleted.' : 'Its notes file, if it has one, stays in your folder.';
-    if (!await ask({ title: `Remove “${b.title}”?`, text: `This removes Quire’s copy and your place in the book. ${b.file ? 'The EPUB in your folder is not touched. ' : ''}${kept}`, yes: 'Remove', icon: 'trash-2' })) return;
+    if (!await ask({ title: `Remove “${b.title}”?`, text: `This removes Quire’s copy and your place in the book. ${b.file ? 'The file in your folder is not touched. ' : ''}${kept}`, yes: 'Remove', icon: 'trash-2' })) return;
     await store.dropNotes(old.map(n => n.id)); await store.remove(b.rec.id); refresh();
   }
 

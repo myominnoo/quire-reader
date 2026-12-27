@@ -1,4 +1,5 @@
-// Writes highlights and notes as Markdown, each with its chapter, page and an EPUB CFI (the standard address inside an EPUB).
+// Writes highlights and notes as Markdown, each with its chapter, page and location:
+// an EPUB CFI (the standard address inside an EPUB), or the page of a PDF.
 const GONE = new Set(['script', 'iframe', 'object', 'embed', 'base', 'form', 'link', 'style']); // left out of the reader's text, so not counted
 const PAGE = 1800; // characters in an estimated page
 
@@ -56,26 +57,35 @@ async function study(book) {
 
 // With an id, writes a notes file that can be read back; without one, a plain copy.
 export async function markdown(book, notes, { id, tail = '' } = {}) {
+  if (book.fixed) return write(book, notes, id, tail, {
+    placed: n => n.i != null, chapter: n => chapterOf(book, n.i),
+    where: n => `- Page ${book.pageName(n.i)}, ${Math.round((n.i + 1) / book.total * 100)}% through the book\n- Location: \`#page=${n.i + 1}\`` });
   const { parts, before, total, toc, printed, pages } = await survey(book);
   const chapter = n => toc.findLast(t => t.index < n.i || (t.index === n.i && t.at <= n.s))?.label || '';
   function page(n) {
     for (let i = n.i; i >= 0; i--) { const b = parts[i].breaks.findLast(b => i < n.i || b.at <= n.s); if (b) return `Page ${b.label}`; }
     return printed ? 'Before the first numbered page' : `Page ${Math.floor((before[n.i] + n.s) / PAGE) + 1} of ${pages} (estimated)`;
   }
+  return write(book, notes, id, tail, { chapter, placed: n => n.i != null && parts[n.i]?.nodes.length && n.s < parts[n.i].length,
+    where: n => `- ${page(n)}, ${Math.round((before[n.i] + n.s) / total * 100)}% through the book\n- Location: \`${cfi(book, parts[n.i], n.i, n.s, Math.min(n.e, parts[n.i].length))}\`` });
+}
+// The latest contents entry up to a page.
+const chapterOf = (book, i) => book.toc.reduce((h, t) => t.index >= 0 && t.index <= i && (!h || t.index >= h.index) ? t : h, null)?.label || '';
+function write(book, notes, id, tail, { placed: found, chapter, where }) {
   const line = t => t.replace(/\s+/g, ' ').trim();
-  const out = id ? [`${HEAD}${json({ book: id, title: book.title })} -->`, `# ${line(book.title)}`] : [`# ${line(book.title)}`];
+  const out = id ? [`${HEAD}${json({ book: id, title: book.title, ...book.fixed && { type: 'pdf' } })} -->`, `# ${line(book.title)}`] : [`# ${line(book.title)}`];
   if (book.author) out.push(line(book.author));
   out.push(id ? INTRO : `${notes.length} ${notes.length === 1 ? 'highlight' : 'highlights'}, exported from Quire on ${new Date().toLocaleDateString('en-CA')}.`);
   let head = null;
   for (const n of notes.toSorted((a, b) => (a.i ?? 1e9) - (b.i ?? 1e9) || a.s - b.s)) {
-    const placed = n.i != null && parts[n.i]?.nodes.length && n.s < parts[n.i].length, name = placed ? chapter(n) : LOST.slice(3);
+    const placed = found(n), name = placed ? chapter(n) : LOST.slice(3);
     if (name !== head && name) out.push(`## ${line(name)}`);
     head = name;
     if (id) out.push(`<!-- quire ${json(Object.fromEntries(KEYS.filter(k => n[k] != null).map(k => [k, n[k]])))} -->`);
     out.push(`> ${line(n.quote)}`);
     if (n.note) out.push(id ? escape(n.note.trim()) : n.note.trim());
     if (id) out.push('<!-- /quire -->');
-    if (placed) out.push(`- ${page(n)}, ${Math.round((before[n.i] + n.s) / total * 100)}% through the book\n- Location: \`${cfi(book, parts[n.i], n.i, n.s, Math.min(n.e, parts[n.i].length))}\``);
+    if (placed) out.push(where(n));
   }
   if (id) out.push(REST);
   if (tail) out.push(tail);

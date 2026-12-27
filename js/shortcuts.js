@@ -9,14 +9,14 @@ const LIST = [
     ['Back to the library', mac ? 'Mod+[' : 'Alt+←'],
   ]],
   ['Page', [
-    ['Larger text', 'Mod++'], ['Smaller text', 'Mod+-'], ['Usual text size', 'Mod+0'],
-    ['Text settings', 'Mod+,'], ['Day, Sepia or Night', 'L'], ['Full screen', 'F'],
+    ['Larger', 'Mod++'], ['Smaller', 'Mod+-'], ['Usual size', 'Mod+0'],
+    ['Page settings', 'Mod+,'], ['Day, Sepia or Night', 'L'], ['Full screen', 'F'],
   ]],
   ['Panels', [['Contents', 'T'], ['Notes', 'N'], ['Ask AI', 'A'], ['Close', 'Esc']]],
   ['Sentences', [
     ['Pen on or off', 'M'], ['Highlight the selection', 'H'], ['Write a note on it', 'N'], ['Ask AI about it', 'A'], ['Copy it', 'Mod+C'],
   ]],
-  ['Library', [['Search', 'Mod+F', '/'], ['Add an EPUB', 'Mod+O']]],
+  ['Library', [['Search', 'Mod+F', '/'], ['Add a book', 'Mod+O']]],
   ['Anywhere', [['Show this list', 'Mod+/', '?']]],
 ];
 const CAPS = mac ? { Mod: '⌘', Shift: '⇧', '-': '−' } : { Mod: 'Ctrl', '-': '−' };

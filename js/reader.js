@@ -5,7 +5,8 @@ const SHELL = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv
 
 export const COLORS = ['amber', 'moss', 'sky', 'rose'];
 const ABBR = /(^|[\s(\u201c"])(mr|mrs|ms|dr|prof|st|sr|jr|vs|etc|e\.g|i\.e|cf|no|fig|vol|pp?|[A-Z])\.\s*$/i;
-function sentences(text, lang) {
+export function sentences(text, lang) {
+  text = text.replace(/\s/g, ' '); // a line break in the file is not the end of a sentence
   let parts;
   try { parts = [...new Intl.Segmenter(lang || undefined, { granularity: 'sentence' }).segment(text)].map(x => x.segment); }
   catch { parts = text.match(/[^.!?\u3002]+[.!?\u3002]*["'\u201d\u2019)]*\s*/g) || [text]; }
@@ -27,12 +28,14 @@ export class Reader extends EventTarget {
   }
   // count: what 'counted' reported for this book last time, if anything.
   async open(book, settings, pos, count) {
-    await this.ready;
+    await this.ready; this.frame.hidden = false;
     this.doc = this.frame.contentDocument;
     if (!this.bound) { this.bound = true; this.bind(); }
     this.book = book; this.settings = settings; this.saved = count; this.count = null;
     await this.show(Math.min(pos?.i || 0, book.spine.length - 1), pos || {});
   }
+  // Steps aside while a PDF is open.
+  retire() { this.job++; clearTimeout(this.ct); this.flow = this.shown = null; this.frame.hidden = true; }
   bind() {
     const d = this.doc;
     d.addEventListener('click', e => {
@@ -45,7 +48,7 @@ export class Reader extends EventTarget {
       }
       if (d.getSelection().isCollapsed) this.tap(e.clientX + this.frame.offsetLeft, e.clientX, e.clientY);
     });
-    this.stage.addEventListener('click', e => { if (e.target === this.stage) this.tap(e.clientX - this.stage.getBoundingClientRect().left); });
+    this.stage.addEventListener('click', e => { if (this.flow && e.target === this.stage) this.tap(e.clientX - this.stage.getBoundingClientRect().left); });
     for (const t of [d, this.stage]) {
       // The page follows the finger, then turns or springs back.
       let x, y, began, pulling = false, wait = 0;
@@ -65,7 +68,7 @@ export class Reader extends EventTarget {
       }, { passive: true });
       t.addEventListener('touchcancel', () => { if (pulling) { pulling = false; this.settle(); } }, { passive: true });
       t.addEventListener('wheel', e => {
-        if (e.ctrlKey) return;
+        if (e.ctrlKey || !this.flow) return;
         e.preventDefault();
         const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
         if (Math.abs(delta) < 12 || Date.now() < wait) return;
@@ -186,6 +189,9 @@ export class Reader extends EventTarget {
     return spine.map((x, i) => got[i] || Math.max(1, Math.round(x.size * n / len)));
   }
   here(sizes) { return sizes.slice(0, this.index).reduce((a, b) => a + b, 0) + this.page; }
+  // What a step of the slider is called, and how many pages the book has in all.
+  name(n) { return this.cols === 2 ? `${2 * n + 1}–${2 * n + 2}` : `${n + 1}`; }
+  whole(steps) { return steps * this.cols; }
   // The chapter, and the page within it, of the nth page in the book.
   locate(n, sizes) { let i = 0; while (i < sizes.length - 1 && n >= sizes[i]) n -= sizes[i++]; return { i, p: n, n: sizes[i], frac: Math.min(.9999, (n + .5) / sizes[i]) }; }
   // The contents entry a page belongs to, or -1.
@@ -263,6 +269,7 @@ export class Reader extends EventTarget {
     paint('q-note', this.marks.filter(m => m.note), 1);
     if (active?.i === this.index) paint('q-active', [active], 2);
   }
+  shows(i) { return i === this.index; }
   // Where a passage sits on the visible page, in window coordinates.
   spot(s, e) {
     // Measured as if the page had finished sliding.
@@ -361,6 +368,7 @@ export class Reader extends EventTarget {
       this.enter(dir);
     }).finally(() => this.busy = false);
   }
+  forth(dir) { this.turn(dir); }
   position() { return { i: this.index, c: this.anchor ?? this.charAtPage(), p: this.page, n: this.pages }; }
   get atStart() { return !this.index && !this.page; }
   get atEnd() { return this.index === this.book.spine.length - 1 && this.page === this.pages - 1; }

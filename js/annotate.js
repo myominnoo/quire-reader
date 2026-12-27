@@ -21,8 +21,8 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
   const rail = $('#margin');
   function margin() {
     const y0 = rail.getBoundingClientRect().top; let y = 0;
-    const here = !markers() || !reader.flow ? [] : placed().filter(n => n.note && n.i === reader.index)
-      .map(n => ({ n, at: reader.spot(n.s, n.e) })).filter(x => x.at).sort((a, b) => a.at.top - b.at.top);
+    const here = !markers() || !reader.flow ? [] : placed().filter(n => n.note && reader.shows(n.i))
+      .map(n => ({ n, at: reader.spot(n.s, n.e, n.i) })).filter(x => x.at && x.at.bottom > y0).sort((a, b) => a.at.top - b.at.top);
     rail.replaceChildren(...here.map(({ n, at }) => {
       const b = el('button', 'dot', ''); b.dataset.tone = n.color; b.title = 'Read note';
       b.setAttribute('aria-label', `Read note: ${n.note.slice(0, 60)}`); b.onclick = () => open(n);
@@ -108,7 +108,7 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
     bar.hidden = false; state(); paint(); edit(false); $('#note-view').scrollTop = 0; place(); picked(a);
   }
   function place() {
-    const at = active && active.i === reader.index && reader.spot(active.s, active.e);
+    const at = active && reader.shows(active.i) && reader.spot(active.s, active.e, active.i);
     if (!at) return;
     const w = bar.offsetWidth, h = bar.offsetHeight, top = at.top - h - 10;
     bar.style.left = Math.max(12, Math.min(innerWidth - w - 12, at.x - w / 2)) + 'px';
@@ -144,7 +144,7 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
     $('#export').hidden = !all.length; $('#notes-empty').hidden = all.length > 0;
     $('#notes-file').textContent = source === 'granted' && saved && all.length ? `Saved in ${folder.name()}/${saved}` : '';
     if (!book) return $('#notes').replaceChildren();
-    const seen = n => n.i === reader.index && reader.shown === book && !!reader.spot(n.s, n.e);
+    const seen = n => reader.shows(n.i) && reader.shown === book && !!reader.spot(n.s, n.e, n.i);
     const here = all.filter(seen), rest = all.filter(n => !here.includes(n));
     flip($('#notes'), 'id', () => { $('#notes').replaceChildren(
       ...here.length ? [el('h3', '', 'On this page'), ...here.map(n => card(n, true))] : [],
@@ -159,7 +159,7 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
     // On its own page the highlight is in view, so the card needs only the note.
     const bare = here && n.note; if (bare) go.textContent = 'Show'; else go.append(el('q', '', n.quote));
     go.className = bare ? '' : 'go'; go.setAttribute('aria-label', `Go to: ${n.quote.slice(0, 80)}`); go.disabled = n.i == null;
-    const visit = async () => { reveal(); if (!here) await jump(() => reader.show(n.i, { c: n.s })); open(n); };
+    const visit = async () => { reveal(); if (!here) await jump(() => reader.show(n.i, { c: n.s })); else reader.reveal?.(n.i, n.s, n.e); open(n); };
     go.onclick = visit; if (!bare) box.append(go);
     if (n.note) {
       const p = rich(el('p', '', ''), n.note), more = el('button', 'more', ''), change = el('button', '', 'Edit');
@@ -194,6 +194,8 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
     if (active && at !== last && !reader.anchor) close();
     last = at; paint(); list(); if (active) place();
   });
+  // A zoomed page moved under the bar and the markers.
+  reader.addEventListener('scrolled', () => { margin(); if (active) place(); });
   return {
     load, peek, close, list, place, all: files.all,
     go: async id => { const n = live().find(n => n.id === id); if (n?.i != null) { await jump(() => reader.show(n.i, { c: n.s })); open(n); } },

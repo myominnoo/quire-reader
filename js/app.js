@@ -1,5 +1,6 @@
-import { Epub } from './epub.js';
-import { Reader } from './reader.js';
+import { openBook as open, MIME } from './book.js';
+import { viewer } from './view.js';
+import { ZOOM } from './pages.js';
 import * as store from './store.js';
 import { initFolder } from './folder.js';
 import { initLibrary } from './library.js';
@@ -18,11 +19,11 @@ const FACES = {
   sans: ['Sans', 'system-ui,sans-serif'],
   verdana: ['Verdana', 'Verdana,Geneva,sans-serif'],
 };
-const settings = { theme: matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light', view: 'single', font: 'serif', size: 19, leading: 1.6, margin: 'on' };
+const settings = { theme: matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light', view: 'single', font: 'serif', size: 19, leading: 1.6, margin: 'on', fit: 'page', zoom: 1 };
 try { Object.assign(settings, JSON.parse(localStorage.quire || '{}')); } catch {}
 const full = () => ({ ...settings, stack: (FACES[settings.font] || FACES.serif)[1] });
 
-const reader = new Reader($('#stage'));
+const reader = viewer($('#stage'));
 let book, bookId, back, wanted, opening = 0, started = false;
 
 let tt;
@@ -39,6 +40,7 @@ function showSettings() {
   document.querySelectorAll('[data-light]').forEach(b => { b.title = `${next} (L)`; b.setAttribute('aria-label', next); });
   document.querySelectorAll('[data-set] button').forEach(b => b.setAttribute('aria-pressed', settings[b.parentElement.dataset.set] === b.value));
   for (const id of ['size', 'leading']) { const r = $('#' + id); r.style.setProperty('--at', (settings[id] - r.min) / (r.max - r.min)); }
+  { const z = $('#zoom'); z.value = Math.log(settings.zoom) / Math.log(ZOOM); z.style.setProperty('--at', z.value); $('#zoom-out').textContent = Math.round(settings.zoom * 100) + '%'; z.setAttribute('aria-valuetext', $('#zoom-out').textContent); }
   $('#size').value = settings.size; $('#size-out').textContent = settings.size;
   $('#leading').value = settings.leading; $('#leading-out').textContent = settings.leading.toFixed(1);
   $('#reader').classList.toggle('double', settings.view === 'double');
@@ -49,9 +51,12 @@ function set(change) {
   showSettings();
   if (book) reader.apply(full());
 }
-const resize = d => set({ size: Math.max(12, Math.min(36, settings.size + d)) });
-document.querySelectorAll('[data-set]').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) g.dataset.set === 'theme' ? light(() => b.value) : set({ [g.dataset.set]: b.value }); });
+// Larger or smaller: the text of an EPUB, or the page of a PDF. No direction means back to the usual size.
+const resize = d => set(book?.fixed ? d ? { zoom: Math.round(Math.max(1, Math.min(ZOOM, settings.zoom * 1.2 ** d)) * 100) / 100 } : { zoom: 1, fit: 'page' } : { size: d ? Math.max(12, Math.min(36, settings.size + d)) : 19 });
+document.querySelectorAll('[data-set]').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) g.dataset.set === 'theme' ? light(() => b.value) : set({ [g.dataset.set]: b.value, ...g.dataset.set === 'fit' && { zoom: 1 } }); });
 $('#size').oninput = e => set({ size: +e.target.value });
+$('#zoom').oninput = e => set({ zoom: Math.round(ZOOM ** e.target.value * 100) / 100 });
+reader.addEventListener('zoom', e => set({ zoom: e.detail }));
 $('#leading').oninput = e => set({ leading: +e.target.value });
 const light = pick => swap('light', () => set({ theme: pick() })).catch(fail);
 document.querySelectorAll('[data-light]').forEach(b => b.onclick = () => light(() => { const all = ['light', 'sepia', 'dark']; return all[(all.indexOf(settings.theme) + 1) % 3]; }));
@@ -115,9 +120,10 @@ async function openBook(id) {
     reader.addEventListener('moved', () => clearTimeout(slow), { once: true });
     const [rec, blob] = await Promise.all([store.get(id), store.file(id)]);
     if (!rec || !blob) throw new Error('That book is no longer on this device.');
-    const b = await Epub.open(blob);
+    const b = await open(blob, rec);
     if (job !== opening) return b.close();
     book?.close(); book = b; bookId = id; document.title = `${b.title} · Quire`; $('#title').textContent = b.title;
+    $('#reader').classList.toggle('pdf', !!b.fixed); $('#toc-none').hidden = b.toc.length > 0;
     $('#toc').replaceChildren(...b.toc.map(t => {
       const li = document.createElement('li'), btn = document.createElement('button');
       btn.textContent = t.label; btn.style.paddingLeft = 12 + t.depth * 18 + 'px'; btn.disabled = t.index < 0;
@@ -144,7 +150,7 @@ function leave() {
   document.title = 'Quire';
   if (document.fullscreenElement) document.exitFullscreen();
   if (location.hash) history.replaceState(null, '', location.pathname);
-  const show = () => { if (book || opening !== job) return; $('#reader').hidden = true; $('#library').hidden = false; showSettings(); };
+  const show = () => { if (book || opening !== job) return; $('#reader').hidden = true; $('#library').hidden = false; reader.clear?.(); showSettings(); };
   library.refresh().then(() => library.ready(id)).catch(fail).then(() => { if (opening === job) return swap('close', show, { from: () => $('#stage'), to: () => library.cover(id) }); }).catch(fail);
 }
 let st;
@@ -162,6 +168,7 @@ reader.addEventListener('moved', () => {
   $('#chapter').textContent = book?.toc[k]?.label || '';
   clearTimeout(st); st = setTimeout(save, 400);
 });
+reader.addEventListener('scrolled', () => { clearTimeout(st); st = setTimeout(save, 400); });
 reader.addEventListener('jump', e => mark(e.detail));
 reader.addEventListener('middle', () => panel());
 reader.addEventListener('key', e => keys(e.detail));
@@ -172,14 +179,13 @@ $('#undo').onclick = () => { const p = back; back = null; $('#undo').hidden = tr
 /* The page slider. One step is one page; pages slide along while it moves. */
 const slider = $('#scrub'), track = $('#track'), bubble = $('#peek'), KNOB = 20;
 let browsing = null, sizes = [], bt;
-const pageName = n => reader.cols === 2 ? `${2 * n + 1}–${2 * n + 2}` : `${n + 1}`;
-const leaf = n => `${reader.counted ? '' : 'About '}${reader.counted ? 'P' : 'p'}age${reader.cols === 2 ? 's' : ''} ${pageName(n)}`;
-const along = n => +slider.max ? n / slider.max : 1;
+const leaf = n => `${reader.counted ? '' : 'About '}${reader.counted ? 'P' : 'p'}age${reader.name(n).includes('–') ? 's' : ''} ${reader.name(n)}`;
+const along = n => +slider.max ? n / slider.max : 0;
 const chapterAt = n => book.toc[reader.entryAt(reader.locate(n, sizes))]?.label || '';
 function knob(n) {
   track.style.setProperty('--at', along(n)); slider.setAttribute('aria-valuetext', [leaf(n), chapterAt(n)].filter(Boolean).join(', '));
   const total = +slider.max + 1;
-  $('#pct').textContent = reader.counted ? `${pageName(n)} / ${total * reader.cols}` : Math.round(along(n) * 100) + '%';
+  $('#pct').textContent = reader.counted ? `${reader.name(n)} / ${reader.whole(total)}` : Math.round(along(n) * 100) + '%';
 }
 function scale() {
   if (browsing || !book || reader.shown !== book) return;
@@ -247,7 +253,7 @@ function keys(e) {
   else if (document.querySelector('dialog[open]')) { if (key !== '?') return; act = $('#keys').open ? shortcuts : null; }
   else if (mod(e)) {
     act = !book ? { f: find, o: () => $('#file').click() }[key]
-      : { '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1), 0: () => set({ size: 19 }), ',': () => panel('#type') }[key];
+      : { '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1), 0: () => resize(0), ',': () => panel('#type') }[key];
     again = '+=-'.includes(key);
     if (book && !typing) {
       act ||= { Home: () => ends(false), End: () => ends(true), ...mac && { ArrowUp: () => ends(false), ArrowDown: () => ends(true), '[': () => $('#home').click() } }[key];
@@ -260,9 +266,9 @@ function keys(e) {
   else if (key === 'l') act = () => document.querySelector('[data-light]').click();
   else if (!book) act = { '/': find }[key];
   else {
-    const turn = d => () => reader.turn(d), step = d => e.shiftKey ? String(at.ownerDocument?.getSelection() || '') ? null : () => chapter(d) : turn(d);
+    const turn = d => () => reader.turn(d), on = d => () => reader.forth(d), up = d => reader.tall && (() => reader.scroll(d * 90)), step = d => e.shiftKey ? String(at.ownerDocument?.getSelection() || '') ? null : () => chapter(d) : turn(d);
     // Inside a panel these scroll it, as they do anywhere else.
-    const page = at.closest?.('#side,#contents,#type') ? {} : { PageDown: turn(1), PageUp: turn(-1), ' ': at.closest?.('button') ? null : turn(e.shiftKey ? -1 : 1), Home: () => ends(false), End: () => ends(true) };
+    const page = at.closest?.('#side,#contents,#type') ? {} : { PageDown: on(1), PageUp: on(-1), ArrowDown: up(1), ArrowUp: up(-1), ' ': at.closest?.('button') ? null : on(e.shiftKey ? -1 : 1), Home: () => ends(false), End: () => ends(true) };
     act = { ...page, ArrowRight: step(1), ArrowLeft: step(-1), '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1),
       f: fullscreen, t: () => panel('#contents'), m: pen, h: picked() ? highlight : null,
       n: () => picked() ? $('#mark-note').click() : sideTab() === 'notes' ? side() : openSide('notes'),
@@ -291,7 +297,7 @@ const notes = initNotes({
 const chat = initChat({
   toast, show: () => side('ask'), online: s => { $('#ai-line').hidden = !s; $('#ai-line span').textContent = s ? `${s} connected` : ''; },
   addNote: (a, text) => notes.addNote(a, text),
-  context: a => ({ at: a, quote: a.quote, title: book.title, author: book.author, chapter: chapterName(), passage: reader.passage(a.s) }),
+  context: a => ({ at: a, quote: a.quote, title: book.title, author: book.author, chapter: chapterName(), passage: reader.passage(a.s, a.i) }),
 });
 function share() {
   clearTimeout(pt);
@@ -308,7 +314,7 @@ async function moveNotes() {
   for (const id of new Set(all.filter(n => !n.deleted).map(n => n.book))) {
     if (id === bookId) continue;
     const blob = await store.file(id);
-    if (blob) try { await notes.move(id, await Epub.open(blob)); } catch (e) { console.error(e); }
+    if (blob) try { const b = await open(blob, await store.get(id)); await notes.move(id, b); b.close(); } catch (e) { console.error(e); }
   }
   store.setKv('bridge');
 }
@@ -324,11 +330,12 @@ async function addFiles(files) {
   let last, added = 0;
   for (const f of files) {
     try {
-      const b = await Epub.open(f);
+      const b = await open(f);
       const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
       const id = [...hash.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join('');
       if (await store.get(id)) await store.patch(id, { name: f.name });
-      else await store.add({ id, name: f.name, title: b.title, author: b.author, cover: await b.cover(), added: Date.now(), pct: 0 }, new Blob([f], { type: 'application/epub+zip' }));
+      else await store.add({ id, name: f.name, title: b.title, author: b.author, cover: await b.cover(), ...b.fixed && { type: 'pdf' }, added: Date.now(), pct: 0 }, new Blob([f], { type: b.fixed ? MIME.pdf : MIME.epub }));
+      b.close();
       last = id; added++;
     } catch (e) { console.error(e); toast(`${f.name}: ${e.message}`); }
   }
@@ -355,6 +362,8 @@ let prompt;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $('#install').hidden = false; });
 $('#install').onclick = () => { prompt?.prompt(); $('#install').hidden = true; };
 navigator.serviceWorker?.register('sw.js').catch(console.error);
+// Keeps the PDF viewer for offline use, once everything else has settled.
+navigator.serviceWorker?.ready.then(r => setTimeout(() => r.active?.postMessage('keep-pdf'), 4000));
 
 showSettings(); library.refresh().catch(fail); route(); started = true;
 glide($('#status'), '[aria-pressed=true]'); glide($('#side-tabs>div'), '[aria-pressed=true]'); glide($('#side-nav'), '[aria-current=true]');

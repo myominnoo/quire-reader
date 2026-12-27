@@ -1,8 +1,9 @@
-// Keeps each book's highlights and notes in a Markdown file in the reader's own folder, named after the EPUB.
+// Keeps each book's highlights and notes in a Markdown file in the reader's own folder, named after the book's own file.
 // The file is the only saved copy. Every change reads it afresh, so edits made in another app are kept.
 import * as store from './store.js';
 import { markdown, HEAD, INTRO, LOST, REST, unescape } from './export.js';
 import { COLORS } from './reader.js';
+import { BOOK } from './book.js';
 
 const owner = text => { try { return JSON.parse(text.match(/^\ufeff?<!-- quire-notes (\{.*\}) -->/)?.[1] || 'null'); } catch { return null; } };
 
@@ -26,7 +27,7 @@ export function parse(text, book) {
   });
   if (/<!-- \/?quire /.test(spare)) throw bad();
   const known = new Set([`# ${book.title}`, book.author, INTRO, LOST, ...book.toc.map(t => `## ${t.label}`)].map(t => t.replace(/\s+/g, ' ').trim()));
-  const extra = spare.split('\n').filter(l => l.trim() && !known.has(l.replace(/\s+/g, ' ').trim()) && !l.includes(HEAD) && !/^- (Page .*|Before the first numbered page), \d+% through the book$|^- Location: `epubcfi\(.*\)`$/.test(l.trim()));
+  const extra = spare.split('\n').filter(l => l.trim() && !known.has(l.replace(/\s+/g, ' ').trim()) && !l.includes(HEAD) && !/^- (Page .*|Before the first numbered page), \d+% through the book$|^- Location: `(epubcfi\(.*\)|#page=\d+)`$/.test(l.trim()));
   return { notes, tail: [text.slice(cut + REST.length).trim(), extra.join('\n')].filter(Boolean).join('\n\n') };
 }
 
@@ -38,19 +39,19 @@ export function noteFiles(folder) {
   }
   // The notes file for a book. A file of that name which is not Quire's is never touched; another name is used.
   async function target(id, book) {
-    const rec = await store.get(id), stem = (await folder.path(id, rec, book)).replace(/\.epub$/i, '');
+    const rec = await store.get(id), stem = (await folder.path(id, rec, book)).replace(BOOK, '');
     const names = [stem + '.md', `${stem} (Quire notes).md`, ...[2, 3, 4, 5].map(n => `${stem} (Quire notes ${n}).md`)];
     for (const path of new Set([rec?.notesFile, ...names].filter(Boolean))) {
       const h = await at(path);
       if (!h) { if (names.includes(path)) return { path, text: '' }; continue; }
       const f = await h.getFile(), text = await f.text(), who = owner(text);
-      if (!text.trim() || who?.book === id || (who && who.title === book.title)) return { path, text, time: f.lastModified, moved: !!who && who.book !== id };
+      if (!text.trim() || who?.book === id || (who && who.title === book.title && (who.type === 'pdf') === !!book.fixed)) return { path, text, time: f.lastModified, moved: !!who && who.book !== id };
     }
     throw new Error(`Quire found no free name for the notes file “${stem}.md”.`);
   }
   async function read(id, book) {
     const t = await target(id, book), got = t.text.trim() ? parse(t.text, book) : { notes: [], tail: '' };
-    // The EPUB itself was replaced: find each quotation again.
+    // The book's file itself was replaced: find each quotation again.
     if (t.moved) got.notes.forEach(n => { n.i = null; delete n.lost; });
     return { ...t, ...got };
   }

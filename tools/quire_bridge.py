@@ -130,7 +130,7 @@ def mcp(store, m):
     if method == 'initialize':
         v = p.get('protocolVersion')
         return {**out, 'result': {'protocolVersion': v if v in VERSIONS else VERSIONS[0], 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'quire', 'version': '1.0.0'},
-                'instructions': 'Quire is an EPUB reader. Use current_page to see what the reader is looking at. Quote sentences exactly when highlighting.'}}
+                'instructions': 'Quire is an EPUB and PDF reader. Use current_page to see what the reader is looking at. Quote sentences exactly when highlighting.'}}
     if method == 'ping': return {**out, 'result': {}}
     if method == 'tools/list': return {**out, 'result': {'tools': TOOLS}}
     if method == 'tools/call':
@@ -220,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
         f = (ROOT / (path.lstrip('/') or 'index.html')).resolve()
         ok = f.is_relative_to(ROOT) and not any(p.startswith('.') for p in f.relative_to(ROOT).parts) and f.is_file()
         if not ok: return self.json({'error': 'Not found'}, 404)
-        kind = {'.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.epub': 'application/epub+zip'}.get(f.suffix) or mimetypes.guess_type(f.name)[0] or 'application/octet-stream'
+        kind = {'.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.epub': 'application/epub+zip', '.mjs': 'text/javascript', '.wasm': 'application/wasm'}.get(f.suffix) or mimetypes.guess_type(f.name)[0] or 'application/octet-stream'
         b = f.read_bytes(); self.head(200, kind, len(b)); self.wfile.write(b)
 
     def proxy(self, rest, body):

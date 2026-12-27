@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quire</title>
-<meta name="description" content="A quiet, offline EPUB reader.">
+<meta name="description" content="A quiet, offline reader for EPUB and PDF.">
 <meta name="theme-color" content="#e4dfea">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -59,8 +59,8 @@
   <div id="shelf-scroll">
     <section id="empty" hidden>
       <h2>Your library is empty</h2>
-      <p>Choose the folder where you keep your EPUBs, or add one file. You can also drop a book anywhere on this page. Books stay on this device and open without a connection.</p>
-      <div><button class="solid" data-dir><svg><use href="#i-folder-open"/></svg>Choose folder</button><button class="quiet" data-pick><svg><use href="#i-file-plus"/></svg>Add EPUB</button><button id="sample" class="quiet"><svg><use href="#i-book-open"/></svg>Open the short guide</button></div>
+      <p>Choose the folder where you keep your EPUBs and PDFs, or add one file. You can also drop a book anywhere on this page. Books stay on this device and open without a connection.</p>
+      <div><button class="solid" data-dir><svg><use href="#i-folder-open"/></svg>Choose folder</button><button class="quiet" data-pick><svg><use href="#i-file-plus"/></svg>Add book</button><button id="sample" class="quiet"><svg><use href="#i-book-open"/></svg>Open the short guide</button></div>
     </section>
     <ul id="shelf"></ul>
     <p id="none" class="soft" role="status" hidden></p>
@@ -85,7 +85,7 @@
     <label id="find-box" class="g firm cap"><svg><use href="#i-search"/></svg><input id="find" type="search" aria-label="Search books and notes" placeholder="Books and notes"></label>
     <div class="g cap"><button data-light aria-label="Change light" title="Change light: Day, Sepia, Night"><svg class="l-light"><use href="#i-sun"/></svg><svg class="l-sepia"><use href="#i-sunset"/></svg><svg class="l-dark"><use href="#i-moon"/></svg></button>
       <label class="pick" title="Sort books"><svg><use href="#i-arrow-up-down"/></svg><select id="sort" aria-label="Sort books"><option value="recent">Recently read</option><option value="title">Title</option><option value="author">Author</option></select></label></div>
-    <button id="add" class="g" data-pick aria-label="Add EPUB" title="Add EPUB"><svg><use href="#i-plus"/></svg></button>
+    <button id="add" class="g" data-pick aria-label="Add book" title="Add an EPUB or PDF"><svg><use href="#i-plus"/></svg></button>
   </div>
 </main>
 
@@ -96,7 +96,7 @@
     <button id="undo" class="g" aria-label="Return to where you were" title="Return to where you were" hidden><svg><use href="#i-undo-2"/></svg><span>Return</span></button>
     <div class="g cap end">
       <button id="pen" aria-pressed="false" aria-label="Mark sentences" title="Mark sentences: tap any sentence (M)"><svg><use href="#i-highlighter"/></svg></button>
-      <button id="b-type" aria-label="Text settings" title="Text settings" aria-expanded="false"><svg><use href="#i-a-large-small"/></svg></button>
+      <button id="b-type" aria-label="Page settings" title="Page settings" aria-expanded="false"><svg><use href="#i-a-large-small"/></svg></button>
       <button data-light aria-label="Change light" title="Change light: Day, Sepia, Night"><svg class="l-light"><use href="#i-sun"/></svg><svg class="l-sepia"><use href="#i-sunset"/></svg><svg class="l-dark"><use href="#i-moon"/></svg></button>
       <button id="full" aria-label="Full screen" title="Full screen"><svg class="to-full"><use href="#i-maximize"/></svg><svg class="to-window"><use href="#i-minimize"/></svg></button>
       <button id="b-side" aria-label="Notes and Ask AI" title="Notes and Ask AI" aria-expanded="false"><svg><use href="#i-panel-right"/></svg></button>
@@ -107,18 +107,22 @@
   <aside id="contents" class="g firm" aria-label="Contents" inert>
     <div class="head"><h2>Contents</h2><button data-close aria-label="Close contents" title="Close contents"><svg><use href="#i-x"/></svg></button></div>
     <ol id="toc"></ol>
+    <p id="toc-none" class="soft" hidden>This PDF has no list of contents. Use the slider to move through it.</p>
   </aside>
-  <section id="type" class="g firm" aria-label="Text settings" inert>
-    <div class="head"><h2>Text settings</h2><button data-close aria-label="Close text settings" title="Close text settings"><svg><use href="#i-x"/></svg></button></div>
+  <section id="type" class="g firm" aria-label="Page settings" inert>
+    <div class="head"><h2>Page settings</h2><button data-close aria-label="Close page settings" title="Close page settings"><svg><use href="#i-x"/></svg></button></div>
     <fieldset><legend>Light</legend><div class="seg swatches" data-set="theme">
       <button value="light">Day</button><button value="sepia">Sepia</button><button value="dark">Night</button></div></fieldset>
     <fieldset id="viewset"><legend>Pages</legend><div class="seg" data-set="view">
       <button value="single">One</button><button value="double">Two</button></div></fieldset>
     <fieldset><legend>Note markers on the page</legend><div class="seg" data-set="margin">
       <button value="on">Shown</button><button value="off">Hidden</button></div></fieldset>
-    <fieldset><legend>Typeface</legend><div class="faces" data-set="font"></div></fieldset>
-    <label>Size <output id="size-out"></output><input id="size" type="range" min="12" max="36" step="1"></label>
-    <label>Line height <output id="leading-out"></output><input id="leading" type="range" min="1.1" max="2.4" step="0.1"></label>
+    <fieldset class="for-pdf"><legend>Page size</legend><div class="seg" data-set="fit">
+      <button value="page">Whole page</button><button value="width">Full width</button></div></fieldset>
+    <label class="for-pdf">Zoom <output id="zoom-out"></output><input id="zoom" type="range" min="0" max="1" step="0.01"></label>
+    <fieldset class="for-text"><legend>Typeface</legend><div class="faces" data-set="font"></div></fieldset>
+    <label class="for-text">Size <output id="size-out"></output><input id="size" type="range" min="12" max="36" step="1"></label>
+    <label class="for-text">Line height <output id="leading-out"></output><input id="leading" type="range" min="1.1" max="2.4" step="0.1"></label>
     <button class="quiet keys-open" data-keys><svg><use href="#i-keyboard"/></svg>Keyboard shortcuts</button>
   </section>
   <nav id="dock" class="g" aria-label="Reading controls">
@@ -186,7 +190,7 @@
 </section></dialog>
 <div id="drop" hidden>Drop to add to your library</div>
 <p id="toast" role="status" hidden></p>
-<input id="file" type="file" accept=".epub,application/epub+zip" multiple hidden>
+<input id="file" type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden>
 <input id="dir" type="file" webkitdirectory hidden>
 </body>
 </html>
