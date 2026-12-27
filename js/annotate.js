@@ -4,6 +4,7 @@ import { COLORS } from './reader.js';
 import { noteFiles } from './notefile.js';
 import { markdown } from './export.js';
 import { rich } from './text.js';
+import { flip } from './motion.js';
 const $ = s => document.querySelector(s);
 
 export function initNotes({ reader, current, ask, jump, toast, sync, picked, markers, reveal, folder }) {
@@ -13,7 +14,7 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
   const placed = () => live().filter(n => n.i != null);
   const paint = () => { reader.setMarks(placed(), active); margin(); };
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
-  const beside = () => $('#notes-pane').offsetHeight > 0;
+  const beside = () => !$('#side').hidden && !$('#notes-pane').hidden;
 
   // Small markers at the page's edge, level with sentences that have a note.
   const rail = $('#margin');
@@ -98,7 +99,7 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
   function state() {
     bar.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', active?.color === b.dataset.color));
     $('#mark-del').hidden = !active?.id;
-    $('#mark-note').textContent = active?.note ? 'Edit note' : 'Note';
+    $('#mark-note span').textContent = active?.note ? 'Edit note' : 'Note';
     rich($('#note-view'), active?.note || '');
   }
   function open(a) {
@@ -139,10 +140,10 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
     if (!book) return $('#notes').replaceChildren();
     const seen = n => n.i === reader.index && reader.shown === book && !!reader.spot(n.s, n.e);
     const here = all.filter(seen), rest = all.filter(n => !here.includes(n));
-    $('#notes').replaceChildren(
+    flip($('#notes'), 'id', () => { $('#notes').replaceChildren(
       ...here.length ? [el('h3', '', 'On this page'), ...here.map(n => card(n, true))] : [],
       ...rest.length ? [el('h3', '', here.length ? 'Elsewhere in this book' : 'In this book'), ...rest.map(n => card(n, false))] : []);
-    for (const c of $('#notes').querySelectorAll('.card')) trim(c);
+    for (const c of $('#notes').querySelectorAll('.card')) trim(c); });
     if (focus) $(`#notes [data-id="${CSS.escape(focus)}"] button`)?.focus();
   }
   function trim(c) { const p = c.querySelector('p'), m = c.querySelector('.more'); if (p && p.offsetHeight && !c.classList.contains('full')) m.hidden = p.scrollHeight <= p.clientHeight + 1; }
@@ -158,7 +159,7 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
       const p = rich(el('p', '', ''), n.note), more = el('button', 'more', ''), change = el('button', '', 'Edit');
       const show = on => { box.classList.toggle('full', on); more.textContent = on ? 'Show less' : 'Show more'; more.setAttribute('aria-expanded', on); };
       show(expanded.has(n.id));
-      more.onclick = () => { const on = !expanded.has(n.id); on ? expanded.add(n.id) : expanded.delete(n.id); show(on); };
+      more.onclick = () => { const on = !expanded.has(n.id); on ? expanded.add(n.id) : expanded.delete(n.id); flip($('#notes'), 'id', () => show(on)); };
       change.onclick = async () => { await visit(); edit(true); }; change.disabled = n.i == null;
       row.append(more, change, ...bare ? [go] : []); box.append(p, row);
     }

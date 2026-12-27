@@ -57,7 +57,7 @@ export function initFolder({ addFiles, toast, changed, listed }) {
     } catch (e) { console.error(e); toast(`The folder could not be scanned: ${e.message}`); }
     if (job === scan) { working = false; draw(); if (handle) await changed(); }
   }
-  const status = t => { $('#folder-info').hidden = !t; $('#folder-info').textContent = t; };
+  const status = t => { $('#folder').classList.toggle('scanning', working); $('#folder-info').hidden = !t; $('#folder-info').textContent = t; };
   function draw() {
     const n = folder?.files.length;
     status(!folder ? 'Choose the folder where you keep your EPUBs. Your notes are saved there too.' : `${n} EPUB${n === 1 ? '' : 's'}`);

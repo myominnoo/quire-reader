@@ -16,10 +16,13 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/chat.js`: Ask AI panel
 - `js/notefile.js`: reads and writes the notes files
 - `js/export.js`: the Markdown format, with page and CFI
+- `js/motion.js`: shared animation, skipped when Reduce Motion is on
 - `js/text.js`: light formatting for AI answers and notes
 - `js/bridge.js`: link to the local bridge
 - `sw.js`: offline cache; bump `CACHE` if you rename or remove files
 - `tools/build_assets.py`: regenerates the PNG icons and bundled guide
+
+Icons are from [Lucide](https://lucide.dev) (ISC License, `icons/LUCIDE-LICENSE.txt`).
 
 Not supported: DRM-protected books, and exact fixed-layout pages (comics, picture books), which are reflowed as text.
 

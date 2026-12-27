@@ -5,6 +5,7 @@ import { initFolder } from './folder.js';
 import { initLibrary } from './library.js';
 import { initNotes } from './annotate.js';
 import { initChat } from './chat.js';
+import { swap, shift, glide } from './motion.js';
 import { initBridge, sharePage, sync } from './bridge.js';
 
 const $ = s => document.querySelector(s), root = document.documentElement;
@@ -21,7 +22,7 @@ try { Object.assign(settings, JSON.parse(localStorage.quire || '{}')); } catch {
 const full = () => ({ ...settings, stack: (FACES[settings.font] || FACES.serif)[1] });
 
 const reader = new Reader($('#stage'));
-let book, bookId, back, wanted, opening = 0;
+let book, bookId, back, wanted, opening = 0, started = false;
 
 let tt;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 5000); }
@@ -33,6 +34,8 @@ for (const [k, [name, stack]] of Object.entries(FACES)) {
 function showSettings() {
   root.dataset.theme = settings.theme;
   $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--desk').trim();
+  const next = { light: 'Day. Change to Sepia', sepia: 'Sepia. Change to Night', dark: 'Night. Change to Day' }[settings.theme];
+  document.querySelectorAll('[data-light]').forEach(b => { b.title = next; b.setAttribute('aria-label', next); });
   document.querySelectorAll('[data-set] button').forEach(b => b.setAttribute('aria-pressed', settings[b.parentElement.dataset.set] === b.value));
   $('#size').value = settings.size; $('#size-out').textContent = settings.size;
   $('#leading').value = settings.leading; $('#leading-out').textContent = settings.leading.toFixed(1);
@@ -45,10 +48,11 @@ function set(change) {
   if (book) reader.apply(full());
 }
 const resize = d => set({ size: Math.max(12, Math.min(36, settings.size + d)) });
-document.querySelectorAll('[data-set]').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) set({ [g.dataset.set]: b.value }); });
+document.querySelectorAll('[data-set]').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) g.dataset.set === 'theme' ? light(() => b.value) : set({ [g.dataset.set]: b.value }); });
 $('#size').oninput = e => set({ size: +e.target.value });
 $('#leading').oninput = e => set({ leading: +e.target.value });
-document.querySelectorAll('[data-light]').forEach(b => b.onclick = () => { const all = ['light', 'sepia', 'dark']; set({ theme: all[(all.indexOf(settings.theme) + 1) % 3] }); });
+const light = pick => swap('light', () => set({ theme: pick() })).catch(fail);
+document.querySelectorAll('[data-light]').forEach(b => b.onclick = () => light(() => { const all = ['light', 'sepia', 'dark']; return all[(all.indexOf(settings.theme) + 1) % 3]; }));
 
 /* Panels */
 const panels = { '#contents': '#b-toc', '#type': '#b-type' };
@@ -76,12 +80,15 @@ $('#reader').onclick = e => {
 const roomy = () => innerWidth >= 1060;
 function side(tab, keep = true) {
   const box = $('#side'), had = box.contains(document.activeElement);
-  box.hidden = !tab; $('#reader').classList.toggle('sided', !!tab); $('#b-side').setAttribute('aria-expanded', !!tab);
-  $('#notes-pane').hidden = tab !== 'notes'; $('#ask-pane').hidden = tab !== 'ask';
-  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  const change = () => { box.hidden = !tab; $('#reader').classList.toggle('sided', !!tab); $('#b-side').setAttribute('aria-expanded', !!tab); notes.place(); };
+  // A closing panel keeps its contents until it has gone.
+  if (tab) {
+    $('#notes-pane').hidden = tab !== 'notes'; $('#ask-pane').hidden = tab !== 'ask';
+    document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  }
+  if (box.hidden === !tab) change(); else shift([$('#stage'), $('#dock'), $('#need'), $('#mark')], change).then(() => { if (book) notes.place(); });
   if (keep && roomy()) { settings.side = tab || ''; localStorage.quire = JSON.stringify(settings); }
   if (tab === 'notes') notes.list();
-  notes.place();
   if (!tab && had) $('#b-side').focus();
 }
 const sideTab = () => $('#side').hidden ? '' : $('#ask-pane').hidden ? 'notes' : 'ask';
@@ -94,9 +101,16 @@ $('#side').onkeydown = e => { if (e.key === 'Escape' && !e.isComposing) { e.stop
 /* Reading */
 async function openBook(id) {
   const job = ++opening;
-  $('#library').hidden = true; $('#reader').hidden = false; $('#wait').hidden = false; $('#stage').classList.add('busy');
-  $('#title').textContent = $('#chapter').textContent = ''; $('#toc').replaceChildren(); $('#undo').hidden = true; back = null;
+  const enter = () => {
+    $('#library').hidden = true; $('#reader').hidden = false; $('#wait').hidden = true; $('#stage').classList.add('busy');
+    $('#title').textContent = $('#chapter').textContent = ''; $('#toc').replaceChildren(); $('#undo').hidden = true; back = null;
+    side(roomy() ? settings.side || '' : '', false);
+  };
   try {
+    if ($('#library').hidden || !started) enter(); else await swap('open', enter, { from: () => library.cover(id), to: () => $('#stage') });
+    if (job !== opening) return;
+    const slow = setTimeout(() => { if (job === opening) $('#wait').hidden = false; }, 500);
+    reader.addEventListener('moved', () => clearTimeout(slow), { once: true });
     const [rec, blob] = await Promise.all([store.get(id), store.file(id)]);
     if (!rec || !blob) throw new Error('That book is no longer on this device.');
     const b = await Epub.open(blob);
@@ -124,11 +138,12 @@ function fail(e) { console.error(e); toast(e.message || 'Something went wrong wi
 function mark(pos) { back = pos; $('#undo').hidden = false; }
 function jump(go) { mark(reader.position()); return go().catch(fail); }
 function leave() {
-  save(); notes.close(); chat.reset(); opening++; reader.job++; panel(); book?.close(); book = bookId = null; reader.shown = null;
-  $('#reader').hidden = true; $('#library').hidden = false; document.title = 'Quire';
+  const id = bookId; save(); notes.close(); chat.reset(); const job = ++opening; reader.job++; panel(); book?.close(); book = bookId = null; reader.shown = null;
+  document.title = 'Quire';
   if (document.fullscreenElement) document.exitFullscreen();
   if (location.hash) history.replaceState(null, '', location.pathname);
-  showSettings(); library.refresh().catch(fail);
+  const show = () => { if (book || opening !== job) return; $('#reader').hidden = true; $('#library').hidden = false; showSettings(); };
+  library.refresh().then(() => library.ready(id)).catch(fail).then(() => { if (opening === job) return swap('close', show, { from: () => $('#stage'), to: () => library.cover(id) }); }).catch(fail);
 }
 let st;
 function save() {
@@ -156,6 +171,7 @@ $('#scrub').onchange = e => { const f = e.target.value / 1000; jump(() => reader
 if (!document.fullscreenEnabled) $('#full').hidden = true;
 const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.();
 $('#full').onclick = fullscreen;
+document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; root.classList.toggle('is-full', on); $('#full').title = on ? 'Leave full screen' : 'Full screen'; $('#full').setAttribute('aria-label', $('#full').title); });
 function keys(e) {
   if (!book || e.metaKey || e.ctrlKey || e.altKey || /^(input|textarea|select)$/.test(e.target.localName)) return;
   const onButton = e.target.closest?.('button');
@@ -247,4 +263,5 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $
 $('#install').onclick = () => { prompt?.prompt(); $('#install').hidden = true; };
 navigator.serviceWorker?.register('sw.js').catch(console.error);
 
-showSettings(); library.refresh().catch(fail); route();
+showSettings(); library.refresh().catch(fail); route(); started = true;
+glide($('#status'), '[aria-pressed=true]'); glide($('#side-tabs>div'), '[aria-pressed=true]'); glide($('#side-nav'), '[aria-current=true]');

@@ -1,6 +1,7 @@
 // The library: every book on the shelf and in the chosen folder in one grid, plus all saved notes.
 import * as store from './store.js';
 import { rich } from './text.js';
+import { flip } from './motion.js';
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text || '' });
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
@@ -19,8 +20,13 @@ function drawn(title, author) {
 export function initLibrary({ folder, savedNotes, openId, openNote, toast }) {
   const view = { place: 'all', status: 'all', sort: 'recent', q: '' };
   if (['recent', 'title', 'author'].includes(localStorage.quireSort)) view.sort = localStorage.quireSort;
-  let items = [], notes = null, job = 0; const urls = new Map();
-  const picture = (key, blob) => { if (!urls.has(key)) urls.set(key, URL.createObjectURL(blob)); return urls.get(key); };
+  let items = [], notes = null, job = 0, clicked = null; const urls = new Map(), tiles = new Map();
+  // An unchanged cover keeps its address, so it does not blink when the library is read again.
+  function picture(key, blob) {
+    const had = urls.get(key); if (had?.size === blob.size) return had.url;
+    if (had) URL.revokeObjectURL(had.url);
+    const url = URL.createObjectURL(blob); urls.set(key, { url, size: blob.size }); return url;
+  }
 
   // Reads the shelf and folder again. A folder book that has been opened is the same item as its copy on the shelf.
   async function refresh() {
@@ -35,7 +41,8 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast }) {
     items = [...[...left.values()].map(rec => ({ rec })), ...files].map(({ rec, file }) => ({
       rec, file, key: rec?.id || file.path, title: rec?.title || file.title, author: rec?.author || file?.author || '',
       cover: rec?.cover || file?.cover, pct: rec?.pct || 0, begun: !!rec?.opened, when: rec ? rec.opened || rec.added : 0, path: file?.path }));
-    urls.forEach(u => URL.revokeObjectURL(u)); urls.clear(); notes = null;
+    const keys = new Set(items.map(b => b.key)); for (const [k, u] of urls) if (!keys.has(k)) { URL.revokeObjectURL(u.url); urls.delete(k); }
+    tiles.clear(); notes = null;
     if (view.place.startsWith('dir:') && !places().includes(view.place)) view.place = 'all';
     draw();
   }
@@ -50,7 +57,7 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast }) {
     const now = view.place === 'all' && view.status === 'reading' ? 'reading' : view.place;
     document.querySelectorAll('#side-nav [data-place]').forEach(b => b.setAttribute('aria-current', b.dataset.place === now));
     $('#folder-dirs').replaceChildren(...places().map(p => {
-      const li = el('li'), b = el('button'); b.innerHTML = '<svg><use href="#i-folder"/></svg>';
+      const li = el('li'), b = el('button'); b.innerHTML = `<svg><use href="#i-folder${p === view.place ? '-open' : ''}"/></svg>`;
       b.append(el('span', '', p.slice(4, -1) || folder.name())); b.setAttribute('aria-current', p === view.place);
       if (p !== 'dir:') b.classList.add('sub');
       b.onclick = () => go({ place: p, status: 'all' }); li.append(b); return li;
@@ -67,13 +74,13 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast }) {
     list.sort((a, b) => by(a, b) || natural(a.title, b.title));
     const bare = !items.length && !folder.busy();
     $('#empty').hidden = !bare || inNotes;
-    $('#shelf').replaceChildren(...list.map(tile));
+    flip($('#shelf'), 'key', () => $('#shelf').replaceChildren(...list.map(b => { if (!tiles.has(b.key)) tiles.set(b.key, tile(b)); return tiles.get(b.key); })));
     const say = bare || inNotes || list.length ? '' : q ? 'No books match.' : folder.busy() ? 'Reading your folder…' : view.status === 'done' ? 'Books you finish appear here.' : view.status === 'reading' ? 'Books you have started appear here.' : 'No EPUBs found here.';
     $('#none').textContent = say; $('#none').hidden = !say;
     if (inNotes || q) allNotes(q, inNotes); else { $('#all-notes').hidden = true; }
   }
   function tile(b) {
-    const li = el('li'), open = el('button', 'open'); let cover;
+    const li = el('li'), open = el('button', 'open'); let cover; li.dataset.key = b.key;
     if (b.cover) {
       cover = el('span', 'cover'); const img = el('img'); img.alt = ''; img.loading = 'lazy'; img.src = picture(b.key, b.cover);
       img.onerror = () => cover.replaceWith(drawn(b.title, b.author)); cover.append(img);
@@ -82,9 +89,9 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast }) {
     const bar = el('progress'); bar.value = b.pct; bar.setAttribute('aria-label', 'Read');
     open.append(cover); li.append(open, bar);
     if (b.file?.error && !b.rec) { open.disabled = true; li.append(el('p', 'error', b.file.error)); }
-    open.onclick = () => b.rec ? openId(b.rec.id) : folder.open(b.file).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); });
+    open.onclick = () => { clicked = open.firstChild; return b.rec ? openId(b.rec.id) : folder.open(b.file).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); }); };
     if (b.rec) {
-      const del = el('button', 'del g'); del.innerHTML = '<svg><use href="#i-bin"/></svg>'; del.title = 'Remove from shelf'; del.setAttribute('aria-label', `Remove ${b.title} from the shelf`);
+      const del = el('button', 'del g'); del.innerHTML = '<svg><use href="#i-trash-2"/></svg>'; del.title = 'Remove from shelf'; del.setAttribute('aria-label', `Remove ${b.title} from the shelf`);
       del.onclick = () => remove(b); li.append(del);
     }
     return li;
@@ -123,5 +130,15 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast }) {
   $('#b-menu').onclick = () => $('#b-menu').setAttribute('aria-expanded', $('#library').classList.toggle('menu'));
   $('#shelf-scroll').onclick = () => { if ($('#library').classList.contains('menu')) $('#b-menu').click(); };
   $('#library').onkeydown = e => { if (e.key === 'Escape' && $('#library').classList.contains('menu')) { $('#b-menu').click(); $('#b-menu').focus(); } };
-  return { refresh };
+  // The cover on screen for a book, so it can turn into the page and back.
+  function cover(id) {
+    const c = clicked?.isConnected ? clicked : tiles.get(id)?.querySelector('.cover'); clicked = null;
+    const r = c?.isConnected && c.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? c : null;
+  }
+  // Has that cover ready to draw. Call it before a transition starts, because images do not load during one.
+  const ready = id => {
+    const img = tiles.get(id)?.querySelector('.cover img'); if (!img) return;
+    img.loading = 'eager'; return Promise.race([img.decode().catch(() => {}), new Promise(ok => setTimeout(ok, 150))]);
+  };
+  return { refresh, cover, ready };
 }

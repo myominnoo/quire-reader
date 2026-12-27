@@ -1,4 +1,5 @@
 import { resolve } from './epub.js';
+import { calm, GLIDE } from './motion.js';
 // Lays one chapter at a time out in CSS columns inside a script-free iframe.
 const SHELL = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; media-src blob: data:; font-src blob: data:; style-src 'unsafe-inline'"><style id="book"></style><style id="user"></style></head><body></body></html>`;
 
@@ -45,13 +46,23 @@ export class Reader extends EventTarget {
     });
     this.stage.addEventListener('click', e => { if (e.target === this.stage) this.tap(e.clientX - this.stage.getBoundingClientRect().left); });
     for (const t of [d, this.stage]) {
-      let x, y, wait = 0;
-      t.addEventListener('touchstart', e => { x = e.touches.length === 1 ? e.touches[0].clientX : null; y = e.touches[0].clientY; }, { passive: true });
-      t.addEventListener('touchend', e => {
-        if (x == null || !d.getSelection().isCollapsed) return;
-        const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
-        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) this.turn(dx < 0 ? 1 : -1);
+      // The page follows the finger, then turns or springs back.
+      let x, y, began, pulling = false, wait = 0;
+      t.addEventListener('touchstart', e => { if (pulling) this.settle(); pulling = false; began = e.timeStamp; x = e.touches.length === 1 ? e.touches[0].clientX : null; y = e.touches[0].clientY; }, { passive: true });
+      t.addEventListener('touchmove', e => {
+        if (x == null || !this.flow || !d.getSelection().isCollapsed) return;
+        const dx = e.touches[0].clientX - x, dy = e.touches[0].clientY - y;
+        if (!pulling && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) pulling = true;
+        if (pulling) this.pull(dx);
       }, { passive: true });
+      t.addEventListener('touchend', e => {
+        if (!pulling) return;
+        pulling = false;
+        const dx = e.changedTouches[0].clientX - x, quick = Math.abs(dx) / Math.max(1, e.timeStamp - began) > .3, page = this.page;
+        if (d.getSelection().isCollapsed && Math.abs(dx) > (quick ? 24 : 70)) this.turn(dx < 0 ? 1 : -1);
+        if (page === this.page && !this.busy) this.settle();
+      }, { passive: true });
+      t.addEventListener('touchcancel', () => { if (pulling) { pulling = false; this.settle(); } }, { passive: true });
       t.addEventListener('wheel', e => {
         if (e.ctrlKey) return;
         e.preventDefault();
@@ -95,7 +106,9 @@ export class Reader extends EventTarget {
     const job = ++this.job;
     if (i !== this.index || this.shown !== this.book) {
       this.dispatchEvent(new Event('loading'));
-      const ch = await this.book.chapter(i);
+      // The old page fades before the new one takes its place.
+      const fade = this.shown === this.book && !calm() ? new Promise(ok => setTimeout(ok, 110)) : null;
+      const ch = await this.book.chapter(i); await fade;
       if (job !== this.job) return;
       const d = this.doc, flow = d.createElement('div');
       flow.id = 'quire-flow';
@@ -175,8 +188,9 @@ export class Reader extends EventTarget {
   }
   // Where a passage sits on the visible page, in window coordinates.
   spot(s, e) {
-    const f = this.frame.getBoundingClientRect();
-    const rs = [...(this.range(s, e)?.getClientRects() || [])].filter(r => r.right > 0 && r.left < f.width && r.width);
+    // Measured as if the page had finished sliding.
+    const f = this.frame.getBoundingClientRect(), drift = this.flow.getBoundingClientRect().left - (this.gap / 2 - this.page * this.step);
+    const rs = [...(this.range(s, e)?.getClientRects() || [])].map(r => ({ left: r.left - drift, right: r.right - drift, top: r.top, bottom: r.bottom, width: r.width })).filter(r => r.right > 0 && r.left < f.width && r.width);
     if (!rs.length) return null;
     const top = Math.min(...rs.map(r => r.top)), bottom = Math.max(...rs.map(r => r.bottom));
     return { x: f.left + (Math.min(...rs.map(r => r.left)) + Math.max(...rs.map(r => r.right))) / 2, top: f.top + top, bottom: f.top + bottom };
@@ -186,7 +200,7 @@ export class Reader extends EventTarget {
     const W = this.stage.clientWidth - pad('Left', 'Right'), H = this.stage.clientHeight - pad('Top', 'Bottom');
     const cols = s.view === 'double' && W >= 700 ? 2 : 1, gap = W < 600 ? 44 : 72;
     const colW = Math.floor(Math.min(cols === 2 ? 560 : 680, W / cols - gap)), h = Math.max(120, H - (W < 600 ? 28 : 56));
-    this.step = cols * (colW + gap);
+    this.step = cols * (colW + gap); this.gap = gap;
     Object.assign(this.frame.style, { width: this.step + 'px', height: h + 'px' });
     const c = getComputedStyle(document.documentElement), ink = c.getPropertyValue('--page-ink'), link = c.getPropertyValue('--accent');
     const F = '#quire-flow';
@@ -245,20 +259,30 @@ export class Reader extends EventTarget {
     const e = this.nodes().findLast(e => e.at <= c);
     return e ? this.clamp(Math.floor((this.xOf(e.n, Math.min(c - e.at, e.n.data.length - 1)) + 2) / this.step)) : 0;
   }
-  paint(keep) {
+  settle(slide = true, by = 0) {
+    this.flow.style.transition = slide && !calm() ? `transform .44s ${GLIDE}` : 'none';
+    this.flow.style.transform = `translateX(${by - this.page * this.step}px)`;
+  }
+  pull(dx) {
+    const end = dx > 0 ? this.atStart : this.atEnd;
+    this.settle(false, end ? dx * .25 : dx);
+  }
+  paint(keep, slide = false) {
     if (!keep) this.anchor = null;
     this.page = this.clamp(this.page);
-    this.flow.style.transform = `translateX(${-this.page * this.step}px)`;
+    this.settle(slide);
     this.dispatchEvent(new Event('moved'));
   }
   turn(dir) {
     if (!this.flow || this.busy) return;
     const p = this.page + dir;
-    if (p >= 0 && p < this.pages) { this.page = p; this.paint(); return; }
+    if (p >= 0 && p < this.pages) { this.page = p; this.paint(false, true); return; }
     const i = this.index + dir;
     if (i < 0 || i >= this.book.spine.length) return;
     this.busy = true;
-    this.show(i, dir < 0 ? { end: true } : {}).finally(() => this.busy = false);
+    this.show(i, dir < 0 ? { end: true } : {}).then(() => {
+      if (!calm()) this.frame.animate({ transform: [`translateX(${dir * 36}px)`, 'none'] }, { duration: 420, easing: GLIDE });
+    }).finally(() => this.busy = false);
   }
   position() { return { i: this.index, c: this.anchor ?? this.charAtPage(), p: this.page, n: this.pages }; }
   get atStart() { return !this.index && !this.page; }

@@ -14,27 +14,41 @@
 </head>
 <body>
 <svg hidden>
+  <!-- Lucide 1.96.0, https://lucide.dev, ISC License. See icons/LUCIDE-LICENSE.txt. -->
   <defs>
-    <g id="i-back"><path d="M15 5l-7 7 7 7"/></g>
-    <g id="i-next"><path d="M9 5l7 7-7 7"/></g>
-    <g id="i-toc"><path d="M4 6h10M4 12h16M4 18h7"/></g>
-    <g id="i-full"><path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6"/></g>
-    <g id="i-shelf"><path d="M5 4v16M9 4v16M13 5l5 15M3 20h18"/></g>
-    <g id="i-undo"><path d="M9 6L4 11l5 5M4 11h10a5 5 0 010 10h-2"/></g>
-    <g id="i-bin"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></g>
-    <g id="i-pen"><path d="M5 15L15 5l4 4L9 19H5zM12 8l4 4M4 22h16"/></g>
-    <g id="i-ask"><path d="M4 5h16v11h-9l-5 4v-4H4zM9 9h6M9 12h3"/></g>
-    <g id="i-gear"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></g>
-    <g id="i-read"><path d="M12 6C10 4.500 7 4 4 4v14c3 0 6 .5 8 2 2-1.500 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/></g>
-    <g id="i-note"><path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8 9h8M8 13h4"/></g>
-    <g id="i-folder"><path d="M3 6h6l2 2h10v11H3z"/></g>
-    <g id="i-find"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></g>
-    <g id="i-sort"><path d="M4 7h16M7 12h10M10 17h4"/></g>
-    <g id="i-plus"><path d="M12 5v14M5 12h14"/></g>
-    <g id="i-side"><path d="M3 5h18v14H3zM15 5v14"/></g>
-    <g id="i-moon"><path d="M20 14A8 8 0 1110 4a6.500 6.500 0 0010 10z"/></g>
-    <g id="i-up"><path d="M12 19V5M6 11l6-6 6 6"/></g>
-    <g id="i-close"><path d="M6 6l12 12M18 6L6 18"/></g>
+    <symbol id="i-a-large-small" viewBox="0 0 24 24"><path d="m15 16 2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16"/><path d="M15.697 14h5.606"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+    <symbol id="i-arrow-up-down" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></symbol>
+    <symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-highlighter" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
+    <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+    <symbol id="i-notebook-pen" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol>
+    <symbol id="i-panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+    <symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol>
+    <symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+    <symbol id="i-sunset" viewBox="0 0 24 24"><path d="M12 9V3"/><path d="m15 6-3 3-3-3"/><path d="M16 17a4 4 0 0 0-8 0"/><path d="m19.07 9.93-1.41 1.41"/><path d="M2 17h2"/><path d="M20 17h2"/><path d="M22 21H2"/><path d="m4.93 9.93 1.41 1.41"/></symbol>
+    <symbol id="i-table-of-contents" viewBox="0 0 24 24"><path d="M16 5H3"/><path d="M16 12H3"/><path d="M16 19H3"/><path d="M21 5h.01"/><path d="M21 12h.01"/><path d="M21 19h.01"/></symbol>
+    <symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-undo-2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
   </defs>
 </svg>
 
@@ -43,7 +57,7 @@
     <section id="empty" hidden>
       <h2>Your library is empty</h2>
       <p>Choose the folder where you keep your EPUBs, or add one file. You can also drop a book anywhere on this page. Books stay on this device and open without a connection.</p>
-      <div><button class="solid" data-dir>Choose folder</button><button class="quiet" data-pick>Add EPUB</button><button id="sample" class="quiet">Open the short guide</button></div>
+      <div><button class="solid" data-dir><svg><use href="#i-folder-open"/></svg>Choose folder</button><button class="quiet" data-pick><svg><use href="#i-file-plus"/></svg>Add EPUB</button><button id="sample" class="quiet"><svg><use href="#i-book-open"/></svg>Open the short guide</button></div>
     </section>
     <ul id="shelf"></ul>
     <p id="none" class="soft" role="status" hidden></p>
@@ -51,44 +65,44 @@
   </div>
   <nav id="side-nav" class="g" aria-label="Library">
     <h1>Quire</h1>
-    <button data-place="all"><svg><use href="#i-shelf"/></svg>All books</button>
-    <button data-place="reading"><svg><use href="#i-read"/></svg>Reading now</button>
-    <button data-place="notes"><svg><use href="#i-note"/></svg>Notes</button>
+    <button data-place="all"><svg><use href="#i-library"/></svg>All books</button>
+    <button data-place="reading"><svg><use href="#i-book-open"/></svg>Reading now</button>
+    <button data-place="notes"><svg><use href="#i-notebook-pen"/></svg>Notes</button>
     <section id="folder" aria-label="Books folder">
       <h2>Books folder</h2>
       <ul id="folder-dirs"></ul>
       <p id="folder-info" role="status"></p>
-      <div class="row"><button id="rescan" hidden>Rescan</button><button id="pick-dir" data-dir>Choose folder</button><button id="forget" hidden>Forget</button></div>
+      <div class="row"><button id="rescan" hidden><svg><use href="#i-refresh-cw"/></svg>Rescan</button><button id="pick-dir" data-dir>Choose folder</button><button id="forget" hidden>Forget</button></div>
     </section>
-    <footer><p id="ai-line" hidden><span></span></p><button id="install" class="quiet" hidden>Install app</button></footer>
+    <footer><p id="ai-line" hidden><span></span></p><button id="install" class="quiet" hidden><svg><use href="#i-download"/></svg>Install app</button></footer>
   </nav>
   <div id="tools">
-    <button id="b-menu" class="g" aria-label="Library menu" title="Library menu" aria-controls="side-nav" aria-expanded="false"><svg><use href="#i-toc"/></svg></button>
+    <button id="b-menu" class="g" aria-label="Library menu" title="Library menu" aria-controls="side-nav" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
     <div id="status" class="g cap" role="group" aria-label="Show"><button data-status="all">All</button><button data-status="reading">Reading</button><button data-status="done">Finished</button></div>
-    <label id="find-box" class="g firm cap"><svg><use href="#i-find"/></svg><input id="find" type="search" aria-label="Search books and notes" placeholder="Books and notes"></label>
-    <div class="g cap"><button data-light aria-label="Change light" title="Change light: Day, Sepia, Night"><svg><use href="#i-moon"/></svg></button>
-      <label class="pick" title="Sort books"><svg><use href="#i-sort"/></svg><select id="sort" aria-label="Sort books"><option value="recent">Recently read</option><option value="title">Title</option><option value="author">Author</option></select></label></div>
+    <label id="find-box" class="g firm cap"><svg><use href="#i-search"/></svg><input id="find" type="search" aria-label="Search books and notes" placeholder="Books and notes"></label>
+    <div class="g cap"><button data-light aria-label="Change light" title="Change light: Day, Sepia, Night"><svg class="l-light"><use href="#i-sun"/></svg><svg class="l-sepia"><use href="#i-sunset"/></svg><svg class="l-dark"><use href="#i-moon"/></svg></button>
+      <label class="pick" title="Sort books"><svg><use href="#i-arrow-up-down"/></svg><select id="sort" aria-label="Sort books"><option value="recent">Recently read</option><option value="title">Title</option><option value="author">Author</option></select></label></div>
     <button id="add" class="g" data-pick aria-label="Add EPUB" title="Add EPUB"><svg><use href="#i-plus"/></svg></button>
   </div>
 </main>
 
 <main id="reader" hidden>
   <header>
-    <div class="g cap"><button id="home" aria-label="Back to library" title="Back to library"><svg><use href="#i-back"/></svg></button></div>
+    <div class="g cap"><button id="home" aria-label="Back to library" title="Back to library"><svg><use href="#i-chevron-left"/></svg></button></div>
     <p class="g cap"><strong id="title"></strong><span id="chapter"></span></p>
-    <button id="undo" class="g" hidden><svg><use href="#i-undo"/></svg><span>Return</span></button>
+    <button id="undo" class="g" hidden><svg><use href="#i-undo-2"/></svg><span>Return</span></button>
     <div class="g cap end">
-      <button id="pen" aria-pressed="false" aria-label="Mark sentences" title="Mark sentences: tap any sentence"><svg><use href="#i-pen"/></svg></button>
-      <button id="b-type" aria-label="Text settings" title="Text settings" aria-expanded="false"><i>Aa</i></button>
-      <button data-light aria-label="Change light" title="Change light: Day, Sepia, Night"><svg><use href="#i-moon"/></svg></button>
-      <button id="full" aria-label="Full screen" title="Full screen"><svg><use href="#i-full"/></svg></button>
-      <button id="b-side" aria-label="Notes and Ask AI" title="Notes and Ask AI" aria-expanded="false"><svg><use href="#i-side"/></svg></button>
+      <button id="pen" aria-pressed="false" aria-label="Mark sentences" title="Mark sentences: tap any sentence"><svg><use href="#i-highlighter"/></svg></button>
+      <button id="b-type" aria-label="Text settings" title="Text settings" aria-expanded="false"><svg><use href="#i-a-large-small"/></svg></button>
+      <button data-light aria-label="Change light" title="Change light: Day, Sepia, Night"><svg class="l-light"><use href="#i-sun"/></svg><svg class="l-sepia"><use href="#i-sunset"/></svg><svg class="l-dark"><use href="#i-moon"/></svg></button>
+      <button id="full" aria-label="Full screen" title="Full screen"><svg class="to-full"><use href="#i-maximize"/></svg><svg class="to-window"><use href="#i-minimize"/></svg></button>
+      <button id="b-side" aria-label="Notes and Ask AI" title="Notes and Ask AI" aria-expanded="false"><svg><use href="#i-panel-right"/></svg></button>
     </div>
   </header>
   <div id="stage"><div id="wait" role="status" hidden>Opening…</div><div id="margin" role="group" aria-label="Notes on this page"></div></div>
-  <div id="need" class="g firm" role="status" hidden><span></span><button id="need-go" class="solid"></button><button id="need-no" aria-label="Not now" title="Not now"><svg><use href="#i-close"/></svg></button></div>
+  <div id="need" class="g firm" role="status" hidden><span></span><button id="need-go" class="solid"></button><button id="need-no" aria-label="Not now" title="Not now"><svg><use href="#i-x"/></svg></button></div>
   <aside id="contents" class="g firm" aria-label="Contents" inert>
-    <div class="head"><h2>Contents</h2><button data-close aria-label="Close contents"><svg><use href="#i-close"/></svg></button></div>
+    <div class="head"><h2>Contents</h2><button data-close aria-label="Close contents"><svg><use href="#i-x"/></svg></button></div>
     <ol id="toc"></ol>
   </aside>
   <section id="type" class="g firm" aria-label="Text settings" inert>
@@ -103,31 +117,31 @@
     <label>Line height <output id="leading-out"></output><input id="leading" type="range" min="1.1" max="2.4" step="0.1"></label>
   </section>
   <nav id="dock" class="g" aria-label="Reading controls">
-    <button id="b-toc" aria-label="Contents" title="Contents" aria-expanded="false"><svg><use href="#i-toc"/></svg></button>
-    <button id="prev" aria-label="Previous page" title="Previous page"><svg><use href="#i-back"/></svg></button>
+    <button id="b-toc" aria-label="Contents" title="Contents" aria-expanded="false"><svg><use href="#i-table-of-contents"/></svg></button>
+    <button id="prev" aria-label="Previous page" title="Previous page"><svg><use href="#i-chevron-left"/></svg></button>
     <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position in book">
     <output id="pct">0%</output>
-    <button id="next" aria-label="Next page" title="Next page"><svg><use href="#i-next"/></svg></button>
+    <button id="next" aria-label="Next page" title="Next page"><svg><use href="#i-chevron-right"/></svg></button>
   </nav>
   <aside id="side" class="g firm" aria-label="Notes and Ask AI" hidden>
-    <div id="side-tabs"><div role="group" aria-label="Panel"><button data-tab="notes" aria-pressed="false">Notes</button><button data-tab="ask" aria-pressed="false">Ask AI</button></div><button id="side-close" aria-label="Close panel" title="Close panel"><svg><use href="#i-close"/></svg></button></div>
+    <div id="side-tabs"><div role="group" aria-label="Panel"><button data-tab="notes" aria-pressed="false"><svg><use href="#i-notebook-pen"/></svg>Notes</button><button data-tab="ask" aria-pressed="false"><svg><use href="#i-sparkles"/></svg>Ask AI</button></div><button id="side-close" aria-label="Close panel" title="Close panel"><svg><use href="#i-x"/></svg></button></div>
     <section id="notes-pane" aria-label="Notes">
       <div id="notes"></div>
       <p id="notes-empty" class="soft">Turn on the pen at the top, then tap a sentence to highlight it or write a note. You can also select any words.</p>
-      <footer><p id="notes-file" class="soft"></p><button id="export" class="quiet">Download a copy</button></footer>
+      <footer><p id="notes-file" class="soft"></p><button id="export" class="quiet"><svg><use href="#i-download"/></svg>Download a copy</button></footer>
     </section>
     <section id="ask-pane" aria-label="Ask AI" hidden>
-      <div id="chat-bar"><button id="chat-back" aria-label="Back to chat" title="Back to chat" hidden><svg><use href="#i-back"/></svg></button>
+      <div id="chat-bar"><button id="chat-back" aria-label="Back to chat" title="Back to chat" hidden><svg><use href="#i-chevron-left"/></svg></button>
         <div><strong id="chat-title" hidden>AI settings</strong><span id="ai-state" role="status"></span></div>
-        <button id="chat-gear" aria-label="AI settings" title="AI settings: model, prompts, connection"><svg><use href="#i-gear"/></svg></button></div>
+        <button id="chat-gear" aria-label="AI settings" title="AI settings: model, prompts, connection"><svg><use href="#i-sliders-horizontal"/></svg></button></div>
       <div id="chat-main">
         <div id="chat-card">
           <button id="chat-quote" aria-expanded="false" title="Show the whole passage" hidden><span></span></button>
           <div id="chat-log" aria-live="polite" tabindex="0" aria-label="Conversation"></div>
-          <button id="chat-down" hidden>More below</button>
+          <button id="chat-down" hidden><svg><use href="#i-chevron-down"/></svg>More below</button>
         </div>
         <div id="chips" hidden></div>
-        <form id="chat-form"><textarea id="chat-text" rows="1" aria-label="Your question" placeholder="Ask a question"></textarea><button id="chat-send" class="solid">Ask</button></form>
+        <form id="chat-form"><textarea id="chat-text" rows="1" aria-label="Your question" placeholder="Ask a question"></textarea><button id="chat-send" class="solid" aria-label="Ask" title="Ask"><svg class="to-send"><use href="#i-arrow-up"/></svg><svg class="to-stop"><use href="#i-square"/></svg></button></form>
       </div>
       <div id="chat-set" hidden>
         <label>Model <select id="ai-model" disabled></select></label>
@@ -146,8 +160,8 @@
 </main>
 
 <div id="mark" class="g firm" role="group" aria-label="Sentence tools" hidden>
-  <div class="row"><span id="colors"></span><button id="mark-note">Note</button><button id="mark-ask">Ask AI</button><button id="mark-copy">Copy</button>
-    <button id="mark-del" aria-label="Delete highlight" title="Delete highlight"><svg><use href="#i-bin"/></svg></button></div>
+  <div class="row"><span id="colors"></span><button id="mark-note"><svg><use href="#i-notebook-pen"/></svg><span>Note</span></button><button id="mark-ask"><svg><use href="#i-sparkles"/></svg>Ask AI</button><button id="mark-copy"><svg><use href="#i-copy"/></svg>Copy</button>
+    <button id="mark-del" aria-label="Delete highlight" title="Delete highlight"><svg><use href="#i-trash-2"/></svg></button></div>
   <div id="note-view" tabindex="0" role="note" hidden></div>
   <form id="note-form" hidden><textarea id="note-text" rows="3" aria-label="Note" placeholder="Write a note"></textarea><button class="solid">Save note</button></form>
 </div>

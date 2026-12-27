@@ -14,7 +14,7 @@ const PROMPTS = {
 
 // show() brings the panel into view; online(server) reports the AI in use, or null.
 export function initChat({ context, addNote, toast, show, online }) {
-  const box = $('#ask-pane'), seen = () => box.offsetHeight > 0, log = $('#chat-log'), input = $('#chat-text'), conf = { url: '', model: '', base: '' };
+  const box = $('#ask-pane'), seen = () => box.offsetHeight > 0 && !box.closest('[hidden]'), log = $('#chat-log'), input = $('#chat-text'), conf = { url: '', model: '', base: '' };
   try { Object.assign(conf, JSON.parse(localStorage.quireAI || '{}')); } catch {}
   let ctx = null, history = [], running = null, choice = null, options = [], linking = null, timer;
   const own = {};
@@ -118,7 +118,7 @@ export function initChat({ context, addNote, toast, show, online }) {
     const to = choice, job = running = new AbortController(), about = ctx;
     history.push({ role: 'user', content: task ? prompt(task) : text }); asked = bubble('me', text); following = true; input.value = ''; busy(true);
     grow();
-    const out = bubble('ai', to.ready ? 'Thinking…' : 'Loading the model. The first answer can take a minute…'), p = out.firstChild; let full = ''; grow();
+    const out = bubble('ai', to.ready ? 'Thinking…' : 'Loading the model. The first answer can take a minute…'), p = out.firstChild; let full = ''; out.classList.add('wait'); grow();
     try {
       const r = await fetch(to.base + '/chat/completions', { method: 'POST', signal: job.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: to.id, messages: messages(), stream: true }) });
       if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error?.message || e.error || `The AI server answered with error ${r.status}.`); }
@@ -131,7 +131,7 @@ export function initChat({ context, addNote, toast, show, online }) {
           const d = JSON.parse(l.slice(5)); to.ready = true; if (d.error) throw new Error(d.error.message || d.error);
           full += d.choices?.[0]?.delta?.content || '';
         }
-        if (visible(full)) { rich(p, visible(full)); grow(); }
+        if (visible(full)) { out.classList.remove('wait'); rich(p, visible(full)); grow(); }
         if (done) break;
       }
       if (!visible(full)) throw new Error('The AI sent an empty answer.');
@@ -139,19 +139,21 @@ export function initChat({ context, addNote, toast, show, online }) {
       if (e.name !== 'AbortError') { console.error(e); out.classList.add('bad'); p.textContent = e instanceof TypeError ? 'The local AI stopped responding. Check that it is still running.' : e.message; if (e instanceof TypeError) choice = null; }
       else if (!visible(full)) p.textContent = 'Stopped.';
     }
+    out.classList.remove('wait');
     if (running === job) { running = null; busy(false); }
     grow();
     const answer = visible(full).trim();
     if (!answer) { if (about === ctx && history.at(-1)?.role === 'user') history.pop(); return; }
     if (about !== ctx) return;
     history.push({ role: 'assistant', content: answer });
-    if (about) { const b = document.createElement('button'); b.textContent = 'Save as note'; b.onclick = async () => { if (await addNote(about.at, answer)) { b.textContent = 'Saved'; b.disabled = true; } }; 
-      const c = document.createElement('button'); c.textContent = 'Copy'; c.onclick = () => navigator.clipboard.writeText(answer).then(() => toast('Copied'), () => toast('Copying is blocked in this browser.'));
+    if (about) { const put = (b, icon, text) => { b.innerHTML = `<svg><use href="#i-${icon}"/></svg>`; b.append(text); };
+      const b = document.createElement('button'); put(b, 'notebook-pen', 'Save as note'); b.onclick = async () => { if (await addNote(about.at, answer)) { put(b, 'check', 'Saved'); b.disabled = true; } };
+      const c = document.createElement('button'); put(c, 'copy', 'Copy'); c.onclick = () => navigator.clipboard.writeText(answer).then(() => { put(c, 'check', 'Copied'); setTimeout(() => put(c, 'copy', 'Copy'), 1600); }, () => toast('Copying is blocked in this browser.'));
       const row = document.createElement('div'); row.className = 'row'; row.append(b, c); out.append(row); grow();
     }
   }
   function stop() { running?.abort(); running = null; busy(false); }
-  function busy(on) { $('#chat-send').textContent = on ? 'Stop' : 'Ask'; $('#chips').inert = on; }
+  function busy(on) { const b = $('#chat-send'); b.classList.toggle('busy', on); b.title = on ? 'Stop' : 'Ask'; b.setAttribute('aria-label', b.title); $('#chips').inert = on; }
 
   for (const k of Object.keys(PROMPTS)) {
     if (k !== 'General') { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; b.onclick = () => send(k, k); $('#chips').append(b); }
