@@ -122,7 +122,7 @@
   <nav id="dock" class="g" aria-label="Reading controls">
     <button id="b-toc" aria-label="Contents" title="Contents" aria-expanded="false"><svg><use href="#i-table-of-contents"/></svg></button>
     <button id="prev" aria-label="Previous page" title="Previous page"><svg><use href="#i-chevron-left"/></svg></button>
-    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position in book">
+    <div id="track"><span id="ticks"></span><input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Page"><div id="peek" aria-hidden="true" hidden><b></b><span></span></div></div>
     <output id="pct">0%</output>
     <button id="next" aria-label="Next page" title="Next page"><svg><use href="#i-chevron-right"/></svg></button>
   </nav>

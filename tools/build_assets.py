@@ -25,7 +25,7 @@ def png(n):
     return b'\x89PNG\r\n\x1a\n'+ch(b'IHDR', struct.pack('>IIBBBBB', n, n, 8, 2, 0, 0, 0))+ch(b'IDAT', zlib.compress(rows, 9))+ch(b'IEND', b'')
 CH = [
  ('Turning pages', '''<p>Tap or click the right side of the page to move forward and the left side to move back. Swiping, scrolling and the arrow keys work too. The middle of the page only closes whatever is open, so it is a safe place to rest a thumb.</p>
-<p>The slider at the bottom covers the whole book. Drag it and let go to land anywhere. After any long jump a <em>Return</em> button appears at the top, which takes you back to where you were reading.<a href="notes.xhtml#n1">[1]</a></p>
+<p>The slider at the bottom covers the whole book, one step for each page. Drag it and the pages slide past; let go to stay where you are. After any long jump a <em>Return</em> button appears at the top, which takes you back to where you were reading.<a href="notes.xhtml#n1">[1]</a></p>
 <h2 id="keys">Keyboard</h2><ul><li>Left and right arrows turn the page, and so does the space bar.</li><li>Plus and minus change the text size.</li><li>T opens the contents. N shows your notes. M turns the pen on. F fills the screen. Escape closes panels.</li></ul>'''),
  ('Setting the type', '''<p>Open <em>Aa</em> to change how the page looks. Day, Sepia and Night recolour the page and the controls together. Sepia and Night also override colours set by the publisher, because dark text on a dark page helps nobody.</p>
 <p>On a wide window you can lay out two pages side by side. Choose <em>As published</em> under Typeface if you would rather see the fonts the book came with.</p>

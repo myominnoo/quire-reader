@@ -25,11 +25,12 @@ export class Reader extends EventTarget {
     stage.append(this.frame);
     new ResizeObserver(() => { clearTimeout(this.rt); this.rt = setTimeout(() => this.relayout(), 120); }).observe(stage);
   }
-  async open(book, settings, pos) {
+  // count: what 'counted' reported for this book last time, if anything.
+  async open(book, settings, pos, count) {
     await this.ready;
     this.doc = this.frame.contentDocument;
     if (!this.bound) { this.bound = true; this.bind(); }
-    this.book = book; this.settings = settings;
+    this.book = book; this.settings = settings; this.saved = count; this.count = null;
     await this.show(Math.min(pos?.i || 0, book.spine.length - 1), pos || {});
   }
   bind() {
@@ -110,27 +111,103 @@ export class Reader extends EventTarget {
       const fade = this.shown === this.book && !calm() ? new Promise(ok => setTimeout(ok, 110)) : null;
       const ch = await this.book.chapter(i); await fade;
       if (job !== this.job) return;
-      const d = this.doc, flow = d.createElement('div');
-      flow.id = 'quire-flow';
-      flow.append(...[...ch.body.childNodes].map(n => d.adoptNode(n)));
-      for (const a of [...d.body.attributes]) d.body.removeAttribute(a.name);
-      for (const n of ['class', 'id', 'dir', 'style']) if (ch.body.hasAttribute(n)) d.body.setAttribute(n, ch.body.getAttribute(n));
-      d.documentElement.lang = this.book.lang;
-      d.getElementById('book').textContent = ch.css;
-      d.body.replaceChildren(flow);
-      this.flow = flow; this.index = i; this.shown = this.book; this.page = 0;
+      const d = this.doc;
+      this.flow = this.fill(d, ch); this.index = i; this.shown = this.book; this.page = 0;
       this.layout();
       await Promise.race([Promise.all([d.fonts.ready, ...[...d.images].map(m => m.decode().catch(() => {}))]), new Promise(r => setTimeout(r, 2500))]);
       if (job !== this.job) return;
     }
     this.layout();
     if (at.end) this.page = this.pages - 1;
+    else if (at.p != null && at.n === this.pages) this.page = at.p;
     else if (at.frac != null) this.page = Math.floor(at.frac * this.pages);
     else if (at.hash) { const el = this.doc.getElementById(at.hash) || this.doc.getElementsByName(at.hash)[0]; this.page = el ? this.pageOf(el) : 0; }
-    else if (at.p != null && at.n === this.pages) this.page = at.p;
     else this.page = at.c ? this.pageAtChar(at.c) : 0;
     this.paint();
   }
+  fill(d, ch) {
+    const flow = d.createElement('div');
+    flow.id = 'quire-flow';
+    flow.append(...[...ch.body.childNodes].map(n => d.adoptNode(n)));
+    for (const a of [...d.body.attributes]) d.body.removeAttribute(a.name);
+    for (const n of ['class', 'id', 'dir', 'style']) if (ch.body.hasAttribute(n)) d.body.setAttribute(n, ch.body.getAttribute(n));
+    d.documentElement.lang = this.book.lang;
+    d.getElementById('book').textContent = ch.css;
+    d.body.replaceChildren(flow);
+    return flow;
+  }
+
+  /* Page numbers. Every chapter is laid out once, out of sight, for the current text size and page shape. */
+  tally(h) {
+    const s = this.settings, key = [this.step, this.cols, h, s.size, s.leading, s.font].join();
+    if (this.count?.key !== key) {
+      const old = this.saved;
+      this.count = old?.key === key && old.pages.length === this.book.spine.length ? { key, pages: [...old.pages], toc: [...old.toc] } : { key, pages: [], toc: [] };
+      clearTimeout(this.ct); if (!this.counted) this.ct = setTimeout(() => this.countPages().catch(console.error), 900);
+    }
+    this.count.pages[this.index] = this.pages;
+  }
+  async countPages() {
+    const { book, count } = this, now = () => this.shown === book && this.count === count;
+    if (!this.spare) {
+      const f = this.spare = document.createElement('iframe');
+      f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.srcdoc = SHELL;
+      f.style.cssText = 'position:fixed;left:0;top:0;border:0;visibility:hidden;pointer-events:none;z-index:-1';
+      this.spareReady = new Promise(ok => f.addEventListener('load', ok, { once: true })); document.body.append(f);
+    }
+    await this.spareReady;
+    const d = this.spare.contentDocument;
+    for (let i = 0; i < book.spine.length; i++) {
+      const heads = book.toc.map((t, k) => ({ t, k })).filter(x => x.t.index === i && x.t.hash);
+      if (count.pages[i] && !heads.length) continue;
+      await new Promise(ok => window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 120 }) : setTimeout(ok, 30));
+      if (!now()) return;
+      try {
+        const ch = await book.chapter(i); if (!now()) return;
+        Object.assign(this.spare.style, { width: this.frame.style.width, height: this.frame.style.height });
+        d.getElementById('user').textContent = this.css;
+        const flow = this.fill(d, ch); flow.scrollWidth;
+        await Promise.race([Promise.all([d.fonts.ready, ...[...d.images].map(m => m.complete || new Promise(ok => m.onload = m.onerror = ok))]), new Promise(ok => setTimeout(ok, 2500))]);
+        if (!now()) return;
+        if (i !== this.index) count.pages[i] = this.measure(flow);
+        const left = flow.getBoundingClientRect().left;
+        for (const { t, k } of heads) { const r = d.getElementById(t.hash)?.getBoundingClientRect(); count.toc[k] = r ? Math.max(0, Math.floor((r.left - left + 2) / this.step)) : 0; }
+      } catch (e) { if (!now()) return; console.error(e); count.pages[i] ||= 1; }
+    }
+    d.body.replaceChildren();
+    this.dispatchEvent(new CustomEvent('counted', { detail: count }));
+  }
+  measure(flow) { return Math.max(1, Math.ceil((flow.scrollWidth + this.gap - 2) / this.step)); }
+  get counted() { const p = this.count?.pages; return !!p && p.length === this.book.spine.length && !p.includes(undefined); }
+  // Pages in each chapter. Chapters not counted yet are judged by their length.
+  sizes() {
+    const { spine } = this.book, got = this.count.pages; let n = 0, len = 0;
+    got.forEach((p, i) => { n += p; len += spine[i].size; });
+    return spine.map((x, i) => got[i] || Math.max(1, Math.round(x.size * n / len)));
+  }
+  here(sizes) { return sizes.slice(0, this.index).reduce((a, b) => a + b, 0) + this.page; }
+  // The chapter, and the page within it, of the nth page in the book.
+  locate(n, sizes) { let i = 0; while (i < sizes.length - 1 && n >= sizes[i]) n -= sizes[i++]; return { i, p: n, n: sizes[i], frac: Math.min(.9999, (n + .5) / sizes[i]) }; }
+  // The contents entry a page belongs to, or -1.
+  entryAt({ i, p }) { return this.book.toc.findLastIndex((t, k) => t.index >= 0 && (t.index < i || t.index === i && (t.hash ? this.count.toc[k] ?? Infinity : 0) <= p)); }
+  // Slides towards a page while the slider moves. Only the newest wish counts, so a fast drag never queues chapters.
+  browse(at) {
+    this.wish = at;
+    return this.chasing ? this.hop : this.hop = this.chase();
+  }
+  async chase() {
+    const book = this.book; this.chasing = true;
+    try { while (this.wish && this.shown === book) {
+      const at = this.wish; this.wish = null;
+      if (at.i === this.index) { this.anchor = null; this.page = this.clamp(at.n === this.pages ? at.p : Math.floor(at.frac * this.pages)); this.settle(true, 0, .34); continue; }
+      const dir = at.i > this.index ? 1 : -1; this.busy = true;
+      try { await this.show(at.i, at); } finally { this.busy = false; }
+      if (this.index !== at.i) return;
+      this.enter(dir, 90);
+    } } finally { this.chasing = false; }
+  }
+  enter(dir, by = 36) { if (!calm()) this.frame.animate({ transform: [`translateX(${dir * by}px)`, 'none'] }, { duration: 420, easing: GLIDE }); }
+
   /* Text positions: offsets count characters through the chapter's text nodes. */
   get text() { return this.flow.textContent; }
   offset(node, o) { const r = this.doc.createRange(); r.setStart(this.flow, 0); r.setEnd(node, o); return r.toString().length; }
@@ -200,11 +277,11 @@ export class Reader extends EventTarget {
     const W = this.stage.clientWidth - pad('Left', 'Right'), H = this.stage.clientHeight - pad('Top', 'Bottom');
     const cols = s.view === 'double' && W >= 700 ? 2 : 1, gap = W < 600 ? 44 : 72;
     const colW = Math.floor(Math.min(cols === 2 ? 560 : 680, W / cols - gap)), h = Math.max(120, H - (W < 600 ? 28 : 56));
-    this.step = cols * (colW + gap); this.gap = gap;
+    this.step = cols * (colW + gap); this.gap = gap; this.cols = cols;
     Object.assign(this.frame.style, { width: this.step + 'px', height: h + 'px' });
     const c = getComputedStyle(document.documentElement), ink = c.getPropertyValue('--page-ink'), link = c.getPropertyValue('--accent');
     const F = '#quire-flow';
-    this.doc.getElementById('user').textContent = `
+    this.doc.getElementById('user').textContent = this.css = `
       html{font-size:${s.size}px!important;height:auto!important;background:none!important;overflow:hidden!important;color-scheme:${s.theme === 'dark' ? 'dark' : 'light'}}
       body{margin:0!important;padding:0!important;width:auto!important;max-width:none!important;height:${h}px!important;font-size:1rem!important;background:none!important;overflow:hidden!important;color:${ink}!important;columns:auto!important}
       ${F}{height:${h}px;margin:0 ${gap / 2}px;column-width:${colW}px;column-gap:${gap}px;column-fill:auto;overflow-wrap:break-word;-webkit-text-size-adjust:none}
@@ -218,8 +295,8 @@ export class Reader extends EventTarget {
       ${F} a{color:${link}!important}
       ${s.font === 'book' ? '' : `${F}, ${F} :not(pre,code,kbd,samp,svg,svg *){font-family:${s.stack}!important}`}
       ${s.theme === 'light' ? '' : `${F} :not(svg,svg *){background-color:transparent!important;border-color:currentColor} ${F} :not(a,a *,svg,svg *){color:inherit!important}`}`;
-    this.pages = Math.max(1, Math.ceil((this.flow.scrollWidth + gap - 2) / this.step));
-    this.chars = null;
+    this.pages = this.measure(this.flow);
+    this.chars = null; this.tally(h);
   }
   relayout() {
     if (!this.flow || !this.stage.clientWidth) return;
@@ -259,8 +336,8 @@ export class Reader extends EventTarget {
     const e = this.nodes().findLast(e => e.at <= c);
     return e ? this.clamp(Math.floor((this.xOf(e.n, Math.min(c - e.at, e.n.data.length - 1)) + 2) / this.step)) : 0;
   }
-  settle(slide = true, by = 0) {
-    this.flow.style.transition = slide && !calm() ? `transform .44s ${GLIDE}` : 'none';
+  settle(slide = true, by = 0, time = .44) {
+    this.flow.style.transition = slide && !calm() ? `transform ${time}s ${GLIDE}` : 'none';
     this.flow.style.transform = `translateX(${by - this.page * this.step}px)`;
   }
   pull(dx) {
@@ -281,7 +358,7 @@ export class Reader extends EventTarget {
     if (i < 0 || i >= this.book.spine.length) return;
     this.busy = true;
     this.show(i, dir < 0 ? { end: true } : {}).then(() => {
-      if (!calm()) this.frame.animate({ transform: [`translateX(${dir * 36}px)`, 'none'] }, { duration: 420, easing: GLIDE });
+      this.enter(dir);
     }).finally(() => this.busy = false);
   }
   position() { return { i: this.index, c: this.anchor ?? this.charAtPage(), p: this.page, n: this.pages }; }
@@ -291,11 +368,6 @@ export class Reader extends EventTarget {
     if (this.atStart) return 0;
     const before = this.book.spine.slice(0, this.index).reduce((s, x) => s + x.size, 0);
     return (before + this.book.spine[this.index].size * (this.page + 1) / this.pages) / this.book.total;
-  }
-  seek(f) {
-    let left = f * this.book.total, i = 0;
-    while (i < this.book.spine.length - 1 && left >= this.book.spine[i].size) left -= this.book.spine[i++].size;
-    return this.show(i, { frac: Math.min(.9999, left / this.book.spine[i].size) });
   }
   tocIndex() {
     let hit = -1;

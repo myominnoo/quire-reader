@@ -37,6 +37,7 @@ function showSettings() {
   const next = { light: 'Day. Change to Sepia', sepia: 'Sepia. Change to Night', dark: 'Night. Change to Day' }[settings.theme];
   document.querySelectorAll('[data-light]').forEach(b => { b.title = next; b.setAttribute('aria-label', next); });
   document.querySelectorAll('[data-set] button').forEach(b => b.setAttribute('aria-pressed', settings[b.parentElement.dataset.set] === b.value));
+  for (const id of ['size', 'leading']) { const r = $('#' + id); r.style.setProperty('--at', (settings[id] - r.min) / (r.max - r.min)); }
   $('#size').value = settings.size; $('#size-out').textContent = settings.size;
   $('#leading').value = settings.leading; $('#leading-out').textContent = settings.leading.toFixed(1);
   $('#reader').classList.toggle('double', settings.view === 'double');
@@ -126,7 +127,7 @@ async function openBook(id) {
     const saved = await notes.peek(id, b).catch(() => []), tab = settings.side ?? (saved.length ? 'notes' : '');
     if (job !== opening) return;
     side(roomy() ? tab : '', false);
-    await reader.open(b, full(), rec.pos);
+    await reader.open(b, full(), rec.pos, rec.count);
     if (job !== opening) return;
     await notes.load();
     if (sideTab() === 'ask') chat.link();
@@ -138,7 +139,7 @@ function fail(e) { console.error(e); toast(e.message || 'Something went wrong wi
 function mark(pos) { back = pos; $('#undo').hidden = false; }
 function jump(go) { mark(reader.position()); return go().catch(fail); }
 function leave() {
-  const id = bookId; save(); notes.close(); chat.reset(); const job = ++opening; reader.job++; panel(); book?.close(); book = bookId = null; reader.shown = null;
+  const id = bookId; browsing = null; bubble.hidden = true; $('#stage').classList.remove('browsing'); save(); notes.close(); chat.reset(); const job = ++opening; reader.job++; panel(); book?.close(); book = bookId = null; reader.shown = null;
   document.title = 'Quire';
   if (document.fullscreenElement) document.exitFullscreen();
   if (location.hash) history.replaceState(null, '', location.pathname);
@@ -153,8 +154,8 @@ function save() {
 reader.addEventListener('loading', () => $('#stage').classList.add('busy'));
 reader.addEventListener('moved', () => {
   $('#stage').classList.remove('busy'); $('#wait').hidden = true;
-  const f = reader.progress(), k = reader.tocIndex();
-  $('#pct').textContent = Math.round(f * 100) + '%'; $('#scrub').value = f * 1000;
+  const k = reader.tocIndex();
+  scale();
   $('#prev').disabled = reader.atStart; $('#next').disabled = reader.atEnd;
   [...$('#toc').children].forEach((li, i) => i === k ? li.firstChild.setAttribute('aria-current', 'true') : li.firstChild.removeAttribute('aria-current'));
   $('#chapter').textContent = book?.toc[k]?.label || '';
@@ -166,8 +167,56 @@ reader.addEventListener('key', e => keys(e.detail));
 $('#home').onclick = () => location.hash ? location.hash = '' : leave();
 $('#prev').onclick = () => reader.turn(-1); $('#next').onclick = () => reader.turn(1);
 $('#undo').onclick = () => { const p = back; back = null; $('#undo').hidden = true; if (p) reader.show(p.i, p).catch(fail); };
-$('#scrub').oninput = e => $('#pct').textContent = Math.round(e.target.value / 10) + '%';
-$('#scrub').onchange = e => { const f = e.target.value / 1000; jump(() => reader.seek(f)); };
+
+/* The page slider. One step is one page; pages slide along while it moves. */
+const slider = $('#scrub'), track = $('#track'), bubble = $('#peek'), KNOB = 20;
+let browsing = null, sizes = [], bt;
+const pageName = n => reader.cols === 2 ? `${2 * n + 1}–${2 * n + 2}` : `${n + 1}`;
+const leaf = n => `${reader.counted ? '' : 'About '}${reader.counted ? 'P' : 'p'}age${reader.cols === 2 ? 's' : ''} ${pageName(n)}`;
+const along = n => +slider.max ? n / slider.max : 1;
+const chapterAt = n => book.toc[reader.entryAt(reader.locate(n, sizes))]?.label || '';
+function knob(n) {
+  track.style.setProperty('--at', along(n)); slider.setAttribute('aria-valuetext', [leaf(n), chapterAt(n)].filter(Boolean).join(', '));
+  const total = +slider.max + 1;
+  $('#pct').textContent = reader.counted ? `${pageName(n)} / ${total * reader.cols}` : Math.round(along(n) * 100) + '%';
+}
+function scale() {
+  if (browsing || !book || reader.shown !== book) return;
+  sizes = reader.sizes(); const total = sizes.reduce((a, b) => a + b, 0), here = reader.here(sizes);
+  slider.max = total - 1; slider.value = here; knob(here);
+  // A gap in the bar where each main chapter starts, unless they would crowd together.
+  const starts = [...new Set(book.toc.map((t, k) => t.depth || t.index < 1 ? 0 : sizes.slice(0, t.index).reduce((a, b) => a + b, 0) + (reader.count.toc[k] || 0)))].filter(Boolean);
+  $('#ticks').replaceChildren(...(starts.length > track.clientWidth / 22 ? [] : starts).map(n => { const i = document.createElement('i'); i.style.setProperty('--at', along(n)); return i; }));
+}
+function peek(n) {
+  clearTimeout(bt); $('#peek b').textContent = leaf(n); $('#peek span').textContent = chapterAt(n); bubble.hidden = false;
+  const w = track.clientWidth, x = KNOB / 2 + (w - KNOB) * along(n), half = bubble.offsetWidth / 2, dock = $('#dock').clientWidth, off = track.offsetLeft;
+  bubble.style.left = Math.max(half - off + 4, Math.min(dock - off - half - 4, x)) + 'px';
+}
+const unpeek = (ms = 0) => { clearTimeout(bt); bt = setTimeout(() => { bubble.hidden = true; }, ms); };
+slider.onpointerdown = e => slider.setPointerCapture(e.pointerId);
+slider.oninput = () => {
+  const n = +slider.value;
+  if (!browsing) { notes.close(); panel(); browsing = { from: reader.position(), start: reader.here(sizes) }; $('#stage').classList.add('browsing'); }
+  browsing.n = n; knob(n); peek(n); reader.browse(reader.locate(n, sizes)).catch(fail);
+};
+async function browsed() {
+  if (!browsing) return;
+  const { from, start, n } = browsing, b = book; browsing = null;
+  unpeek(900); await reader.hop?.catch(() => {});
+  if (browsing || !b || book !== b || reader.shown !== b) return;
+  $('#stage').classList.remove('browsing');
+  if (Math.abs(n - start) > 1) mark(from);
+  reader.paint(false, true);
+}
+slider.onchange = slider.onpointerup = slider.onpointercancel = slider.onblur = browsed;
+track.onpointermove = e => {
+  if (e.pointerType !== 'mouse' || browsing || !book) return;
+  const r = track.getBoundingClientRect(); peek(Math.round(Math.max(0, Math.min(1, (e.clientX - r.left - KNOB / 2) / (r.width - KNOB))) * slider.max));
+};
+track.onpointerleave = () => { if (!browsing) unpeek(); };
+reader.addEventListener('counted', e => { scale(); if (book && reader.shown === book) store.patch(bookId, { count: e.detail }); });
+addEventListener('resize', scale);
 if (!document.fullscreenEnabled) $('#full').hidden = true;
 const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.();
 $('#full').onclick = fullscreen;
