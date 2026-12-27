@@ -6,6 +6,7 @@ import { initLibrary } from './library.js';
 import { initNotes } from './annotate.js';
 import { initChat } from './chat.js';
 import { swap, shift, glide } from './motion.js';
+import { mac, mod, named, shortcuts } from './shortcuts.js';
 import { initBridge, sharePage, sync } from './bridge.js';
 
 const $ = s => document.querySelector(s), root = document.documentElement;
@@ -35,7 +36,7 @@ function showSettings() {
   root.dataset.theme = settings.theme;
   $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--desk').trim();
   const next = { light: 'Day. Change to Sepia', sepia: 'Sepia. Change to Night', dark: 'Night. Change to Day' }[settings.theme];
-  document.querySelectorAll('[data-light]').forEach(b => { b.title = next; b.setAttribute('aria-label', next); });
+  document.querySelectorAll('[data-light]').forEach(b => { b.title = `${next} (L)`; b.setAttribute('aria-label', next); });
   document.querySelectorAll('[data-set] button').forEach(b => b.setAttribute('aria-pressed', settings[b.parentElement.dataset.set] === b.value));
   for (const id of ['size', 'leading']) { const r = $('#' + id); r.style.setProperty('--at', (settings[id] - r.min) / (r.max - r.min)); }
   $('#size').value = settings.size; $('#size-out').textContent = settings.size;
@@ -220,15 +221,57 @@ addEventListener('resize', scale);
 if (!document.fullscreenEnabled) $('#full').hidden = true;
 const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.();
 $('#full').onclick = fullscreen;
-document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; root.classList.toggle('is-full', on); $('#full').title = on ? 'Leave full screen' : 'Full screen'; $('#full').setAttribute('aria-label', $('#full').title); });
+document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; root.classList.toggle('is-full', on); const name = on ? 'Leave full screen' : 'Full screen'; $('#full').title = `${name} (F)`; $('#full').setAttribute('aria-label', name); });
+/* Keyboard. The list readers see is in shortcuts.js. */
+// Goes to the nearest entry in the contents that starts on a later or an earlier page.
+function chapter(dir) {
+  const at = reader.sizes(), here = reader.here(at);
+  const starts = book.toc.map((t, k) => ({ t, page: t.index < 0 ? NaN : at.slice(0, t.index).reduce((a, b) => a + b, 0) + (t.hash ? reader.count.toc[k] || 0 : 0) }));
+  const to = dir > 0 ? starts.find(s => s.page > here) : starts.findLast(s => s.page < here);
+  if (to) jump(() => reader.show(to.t.index, { hash: to.t.hash }));
+}
+const ends = last => (last ? reader.atEnd : reader.atStart) || jump(() => reader.show(last ? book.spine.length - 1 : 0, { end: last }));
+const picked = () => !$('#mark').hidden;
+function highlight() {
+  if (document.querySelector('#colors [aria-pressed=true]')) return;
+  (document.querySelector(`#colors [data-color="${settings.color}"]`) || $('#colors button')).click();
+}
+$('#colors').addEventListener('click', e => { const c = e.target.closest('[data-color]')?.dataset.color; if (c) { settings.color = c; localStorage.quire = JSON.stringify(settings); } });
+
 function keys(e) {
-  if (!book || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
-  if (/^(input|textarea|select|option)$/.test(e.target.localName) && !(e.key === 'Escape' && e.target.type === 'range')) return;
-  const onButton = e.target.closest?.('button');
-  const act = { ArrowRight: () => reader.turn(1), PageDown: () => reader.turn(1), ArrowLeft: () => reader.turn(-1), PageUp: () => reader.turn(-1),
-    ' ': onButton ? null : () => reader.turn(e.shiftKey ? -1 : 1), '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1),
-    f: fullscreen, t: () => panel('#contents'), m: pen, n: () => sideTab() === 'notes' ? side() : openSide('notes'), Escape: () => { if (!notes.close()) panel(); } }[e.key];
-  if (act) { e.preventDefault(); act(); }
+  if (e.defaultPrevented || e.isComposing || $('#ask').open) return;
+  const key = named(e), at = e.target, find = () => { $('#find').focus(); $('#find').select(); };
+  const typing = /^(input|textarea|select|option)$/.test(at.localName), sliding = typing && at.type === 'range';
+  let act, again = false; // again: holding the key down repeats it
+  if (mod(e) && key === '/') act = shortcuts;
+  else if (document.querySelector('dialog[open]')) { if (key !== '?') return; act = $('#keys').open ? shortcuts : null; }
+  else if (mod(e)) {
+    act = !book ? { f: find, o: () => $('#file').click() }[key]
+      : { '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1), 0: () => set({ size: 19 }), ',': () => panel('#type') }[key];
+    again = '+=-'.includes(key);
+    if (book && !typing) {
+      act ||= { Home: () => ends(false), End: () => ends(true), ...mac && { ArrowUp: () => ends(false), ArrowDown: () => ends(true), '[': () => $('#home').click() } }[key];
+      // Selected words copy by themselves; a tapped sentence is not a selection, so copy it here.
+      if (key === 'c' && picked() && !String(getSelection()) && !String(at.ownerDocument?.getSelection() || '')) act = () => $('#mark-copy').click();
+    }
+  } else if (e.altKey && !e.ctrlKey && !e.metaKey) { if (book && !mac && !typing && key === 'ArrowLeft') act = () => $('#home').click(); }
+  else if (e.metaKey || e.ctrlKey || e.altKey || typing && !(sliding && key === 'Escape')) return;
+  else if (key === '?') act = shortcuts;
+  else if (key === 'l') act = () => document.querySelector('[data-light]').click();
+  else if (!book) act = { '/': find }[key];
+  else {
+    const turn = d => () => reader.turn(d), step = d => e.shiftKey ? String(at.ownerDocument?.getSelection() || '') ? null : () => chapter(d) : turn(d);
+    // Inside a panel these scroll it, as they do anywhere else.
+    const page = at.closest?.('#side,#contents,#type') ? {} : { PageDown: turn(1), PageUp: turn(-1), ' ': at.closest?.('button') ? null : turn(e.shiftKey ? -1 : 1), Home: () => ends(false), End: () => ends(true) };
+    act = { ...page, ArrowRight: step(1), ArrowLeft: step(-1), '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1),
+      f: fullscreen, t: () => panel('#contents'), m: pen, h: picked() ? highlight : null,
+      n: () => picked() ? $('#mark-note').click() : sideTab() === 'notes' ? side() : openSide('notes'),
+      a: () => picked() ? $('#mark-ask').click() : sideTab() === 'ask' ? side() : openSide('ask'),
+      Escape: () => { if (!notes.close()) panel(); } }[key];
+    again = /^(Arrow|Page)|^[ +=-]$/.test(key) && !e.shiftKey;
+  }
+  if (!act) return;
+  e.preventDefault(); if (!e.repeat || again) act();
 }
 addEventListener('keydown', keys);
 document.addEventListener('visibilitychange', () => document.hidden && save());

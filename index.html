@@ -30,6 +30,7 @@
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
     <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
     <symbol id="i-highlighter" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></symbol>
     <symbol id="i-library" viewBox="0 0 24 24"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></symbol>
     <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
@@ -76,7 +77,7 @@
       <p id="folder-info" role="status"></p>
       <div class="row"><button id="rescan" hidden><svg><use href="#i-refresh-cw"/></svg>Rescan</button><button id="pick-dir" data-dir><svg><use href="#i-folder-open"/></svg><span>Choose folder</span></button><button id="forget" hidden><svg><use href="#i-folder-x"/></svg>Forget</button></div>
     </section>
-    <footer><p id="ai-line" hidden><span></span></p><button id="install" class="quiet" hidden><svg><use href="#i-download"/></svg>Install app</button></footer>
+    <footer><p id="ai-line" hidden><span></span></p><button class="keys-open" data-keys><svg><use href="#i-keyboard"/></svg>Keyboard shortcuts</button><button id="install" class="quiet" hidden><svg><use href="#i-download"/></svg>Install app</button></footer>
   </nav>
   <div id="tools">
     <button id="b-menu" class="g" aria-label="Library menu" title="Library menu" aria-controls="side-nav" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
@@ -94,7 +95,7 @@
     <p class="g cap"><strong id="title"></strong><span id="chapter"></span></p>
     <button id="undo" class="g" aria-label="Return to where you were" title="Return to where you were" hidden><svg><use href="#i-undo-2"/></svg><span>Return</span></button>
     <div class="g cap end">
-      <button id="pen" aria-pressed="false" aria-label="Mark sentences" title="Mark sentences: tap any sentence"><svg><use href="#i-highlighter"/></svg></button>
+      <button id="pen" aria-pressed="false" aria-label="Mark sentences" title="Mark sentences: tap any sentence (M)"><svg><use href="#i-highlighter"/></svg></button>
       <button id="b-type" aria-label="Text settings" title="Text settings" aria-expanded="false"><svg><use href="#i-a-large-small"/></svg></button>
       <button data-light aria-label="Change light" title="Change light: Day, Sepia, Night"><svg class="l-light"><use href="#i-sun"/></svg><svg class="l-sepia"><use href="#i-sunset"/></svg><svg class="l-dark"><use href="#i-moon"/></svg></button>
       <button id="full" aria-label="Full screen" title="Full screen"><svg class="to-full"><use href="#i-maximize"/></svg><svg class="to-window"><use href="#i-minimize"/></svg></button>
@@ -118,9 +119,10 @@
     <fieldset><legend>Typeface</legend><div class="faces" data-set="font"></div></fieldset>
     <label>Size <output id="size-out"></output><input id="size" type="range" min="12" max="36" step="1"></label>
     <label>Line height <output id="leading-out"></output><input id="leading" type="range" min="1.1" max="2.4" step="0.1"></label>
+    <button class="quiet keys-open" data-keys><svg><use href="#i-keyboard"/></svg>Keyboard shortcuts</button>
   </section>
   <nav id="dock" class="g" aria-label="Reading controls">
-    <button id="b-toc" aria-label="Contents" title="Contents" aria-expanded="false"><svg><use href="#i-table-of-contents"/></svg></button>
+    <button id="b-toc" aria-label="Contents" title="Contents (T)" aria-expanded="false"><svg><use href="#i-table-of-contents"/></svg></button>
     <button id="prev" aria-label="Previous page" title="Previous page"><svg><use href="#i-chevron-left"/></svg></button>
     <div id="track"><span id="ticks"></span><input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Page"><div id="peek" aria-hidden="true" hidden><b></b><span></span></div></div>
     <output id="pct">0%</output>
@@ -148,11 +150,16 @@
       </div>
       <div id="chat-set" hidden>
         <label>Model <select id="ai-model" disabled></select></label>
+        <h3>Claude and ChatGPT</h3>
+        <p>Connect with your own API key. Questions are charged to your API account with Anthropic or OpenAI.</p>
+        <div id="key-list"></div>
+        <label class="check"><input id="key-keep" type="checkbox"> Remember keys in this browser</label>
+        <p>A key is sent only to its own service. When you choose an online model, your question goes to that company with the sentence, its paragraph, the book’s title, author and chapter, and the chat so far. Local models keep all of this on your computer.</p>
         <h3>Prompts</h3>
         <p>General is the system prompt for every question. Each of the others is what its button asks. The sentence and its paragraph are always sent. Clear a box to use the original.</p>
         <div id="prompt-list"></div>
         <button id="prompt-reset" type="button" class="quiet">Restore originals</button>
-        <h3>Connection</h3>
+        <h3>Local AI</h3>
         <label>AI address <input id="ai-url" type="url" placeholder="Find automatically"></label>
         <label>Bridge address <input id="bridge-url" type="url"></label>
         <p id="bridge-state"></p>
@@ -168,6 +175,10 @@
   <div id="note-view" tabindex="0" role="note" hidden></div>
   <form id="note-form" hidden><textarea id="note-text" rows="3" aria-label="Note" placeholder="Write a note"></textarea><button class="solid">Save note</button></form>
 </div>
+<dialog id="keys" aria-labelledby="keys-title">
+  <div class="head"><h2 id="keys-title">Keyboard shortcuts</h2><button id="keys-close" aria-label="Close" title="Close"><svg><use href="#i-x"/></svg></button></div>
+  <div id="keys-list" tabindex="0" role="group" aria-labelledby="keys-title"></div>
+</dialog>
 <dialog id="ask" aria-labelledby="ask-title" aria-describedby="ask-text"><section>
   <h2 id="ask-title"></h2>
   <p id="ask-text"></p>

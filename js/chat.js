@@ -1,7 +1,9 @@
-// The Ask AI panel. It talks to a local, OpenAI-compatible AI (Llama, Ollama, LM Studio), directly or through the Quire bridge.
+// The Ask AI panel. It talks to a local, OpenAI-compatible AI (Llama, Ollama, LM Studio), directly or through the Quire bridge,
+// or to Claude or ChatGPT when the reader has added a key and picked one of their models.
 import { bridge, connect, disconnect } from './bridge.js';
 import { rich } from './text.js';
 import { ask } from './dialog.js';
+import * as cloud from './cloud.js';
 const $ = s => document.querySelector(s);
 // Usual ports, tried when the bridge is not there to say what is running. 8080 is llama.cpp's own default.
 const SERVERS = { 9931: 'Llama', 8080: '', 11434: 'Ollama', 1234: 'LM Studio' };
@@ -17,7 +19,7 @@ const PROMPTS = {
 export function initChat({ context, addNote, toast, show, online }) {
   const box = $('#ask-pane'), seen = () => box.offsetHeight > 0 && !box.closest('[hidden]'), log = $('#chat-log'), input = $('#chat-text'), conf = { url: '', model: '', base: '' };
   try { Object.assign(conf, JSON.parse(localStorage.quireAI || '{}')); } catch {}
-  let ctx = null, history = [], running = null, choice = null, options = [], linking = null, timer;
+  let ctx = null, history = [], running = null, choice = null, options = [], linking = null, timer; const trouble = {}, known = {};
   const own = {};
   try { Object.assign(own, JSON.parse(localStorage.quirePrompts || '{}')); } catch {}
   const prompt = k => own[k]?.trim() || PROMPTS[k];
@@ -54,30 +56,37 @@ export function initChat({ context, addNote, toast, show, online }) {
   const link = quiet => linking ??= search(quiet).finally(() => { linking = null; });
   async function search(quiet) {
     clearTimeout(timer);
-    if (!choice && !quiet) say('Looking for a local AI…');
+    if (!choice && !quiet) say('Looking for an AI…');
     if (!bridge.on && !localStorage.quireBridgeOff) await connect();
     $('#bridge-state').textContent = bridge.on ? `Bridge connected at ${bridge.url}. AI tools can read and add notes.` : 'Bridge not running. AI tools can’t read or add notes.';
     $('#bridge-off').hidden = !bridge.on;
-    const up = (await Promise.allSettled((await addresses()).map(models))).filter(r => r.status === 'fulfilled').map(r => r.value);
-    const all = up.flatMap(s => s.list), pick = $('#ai-model');
+    const near = (await addresses()).map(models), far = Object.keys(cloud.SERVICES).filter(cloud.key).map(async id => {
+      if (quiet && known[id]) return known[id]; // Repeated checks look for local servers only.
+      if (quiet && trouble[id]) throw new Error(trouble[id]);
+      try { known[id] = await cloud.models(id); trouble[id] = ''; return known[id]; } catch (e) { known[id] = null; trouble[id] = e.message; throw e; }
+    });
+    const up = (await Promise.allSettled([...near, ...far])).filter(r => r.status === 'fulfilled').map(r => r.value); keyRows();
+    const all = up.flatMap(s => s.list), local = all.filter(m => !m.cloud), pick = $('#ai-model');
+    // An online model is used only when the reader picked it, never as a stand-in.
     choice = choice && all.find(m => m.id === choice.id && m.base === choice.base)
-      || all.find(m => m.id === conf.model && m.base === conf.base) || all.find(m => m.id === conf.model)
-      || all.find(m => m.loaded) || all.toSorted((a, b) => a.size === b.size ? 0 : a.size - b.size)[0] || null;
+      || all.find(m => m.id === conf.model && m.base === conf.base) || local.find(m => m.id === conf.model)
+      || local.find(m => m.loaded) || local.toSorted((a, b) => a.size === b.size ? 0 : a.size - b.size)[0] || null;
     pick.disabled = !choice;
     if (choice) {
       options = all;
       pick.replaceChildren(...up.filter(s => s.list.length).map(s => {
         const g = document.createElement('optgroup'); g.label = s.server;
-        g.append(...s.list.map(m => new Option(m.id, all.indexOf(m)))); return g;
+        g.append(...s.list.map(m => new Option(m.name || m.id, all.indexOf(m)))); return g;
       }));
       pick.value = all.indexOf(choice); name(); online(choice.server); return true;
     }
-    pick.replaceChildren(); online(null);
-    say(up.length ? 'The AI server is running, but no model is installed.' : conf.url ? 'Nothing answers at that AI address. Clear it to search automatically.' : 'No local AI found yet. Start Llama, Ollama or LM Studio.');
+    options = all; pick.disabled = !all.length; online(null);
+    pick.replaceChildren(...all.length ? [new Option('Choose a model', ''), ...all.map((m, i) => new Option(m.name || m.id, i))] : []);
+    say(all.length ? 'Your local AI is not running. Start it, or choose an online model in settings.' : Object.keys(trouble).map(id => cloud.key(id) && trouble[id]).find(Boolean) || (up.length ? 'The AI server is running, but no model is installed.' : conf.url ? 'Nothing answers at that AI address. Clear it to search automatically.' : 'No AI found yet. Start Llama, Ollama or LM Studio, or add a Claude or ChatGPT key in settings.'));
     if (seen()) timer = setTimeout(() => { if (seen() && !choice) link(true); }, 5000);
     return false;
   }
-  const name = () => say(choice.id.split('/').pop());
+  const name = () => say(choice.cloud ? `${choice.name}, online` : choice.id.split('/').pop());
   const say = t => $('#ai-state').textContent = t;
 
   function bubble(who, text) {
@@ -119,25 +128,31 @@ export function initChat({ context, addNote, toast, show, online }) {
     const to = choice, job = running = new AbortController(), about = ctx;
     history.push({ role: 'user', content: task ? prompt(task) : text }); asked = bubble('me', text); following = true; input.value = ''; busy(true);
     grow();
-    const out = bubble('ai', to.ready ? 'Thinking…' : 'Loading the model. The first answer can take a minute…'), p = out.firstChild; let full = ''; out.classList.add('wait'); grow();
+    const out = bubble('ai', to.ready ? 'Thinking…' : 'Loading the model. The first answer can take a minute…'), p = out.firstChild; let full = '', ended = !to.cloud, cut = false; out.classList.add('wait'); grow();
     try {
-      const r = await fetch(to.base + '/chat/completions', { method: 'POST', signal: job.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: to.id, messages: messages(), stream: true }) });
+      const r = to.cloud ? await cloud.ask(to, messages(), job.signal) : await fetch(to.base + '/chat/completions', { method: 'POST', signal: job.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: to.id, messages: messages(), stream: true }) });
       if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error?.message || e.error || `The AI server answered with error ${r.status}.`); }
       const rd = r.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = '';
       for (;;) {
         const { value, done } = await rd.read();
         const lines = (rest + (value || '') + (done ? '\n' : '')).split('\n'); rest = lines.pop();
         for (const l of lines) {
-          if (!l.startsWith('data:') || l.includes('[DONE]')) continue;
-          const d = JSON.parse(l.slice(5)); to.ready = true; if (d.error) throw new Error(d.error.message || d.error);
+          if (!l.startsWith('data:') || l.slice(5).trim() === '[DONE]') continue;
+          const d = JSON.parse(l.slice(5)); to.ready = true;
+          if (to.cloud) {
+            const v = cloud.SERVICES[to.cloud].event(d); if (v.error) { full = ''; throw new Error(v.error); }
+            full += v.text || ''; ended ||= !!v.end; cut ||= !!v.cut; continue;
+          }
+          if (d.error) throw new Error(d.error.message || d.error);
           full += d.choices?.[0]?.delta?.content || '';
         }
         if (visible(full)) { out.classList.remove('wait'); rich(p, visible(full)); grow(); }
         if (done) break;
       }
       if (!visible(full)) throw new Error('The AI sent an empty answer.');
+      if (cut || !ended) toast('The answer was cut short.');
     } catch (e) {
-      if (e.name !== 'AbortError') { console.error(e); out.classList.add('bad'); p.textContent = e instanceof TypeError ? 'The local AI stopped responding. Check that it is still running.' : e.message; if (e instanceof TypeError) choice = null; }
+      if (e.name !== 'AbortError') { console.error(e); out.classList.add('bad'); const lost = e instanceof TypeError; p.textContent = !lost ? e.message : to.cloud ? `The connection to ${to.server} was lost. Try again.` : 'The local AI stopped responding. Check that it is still running.'; if (lost && !to.cloud) choice = null; }
       else if (!visible(full)) p.textContent = 'Stopped.';
     }
     out.classList.remove('wait');
@@ -173,7 +188,46 @@ export function initChat({ context, addNote, toast, show, online }) {
   $('#chat-form').onsubmit = e => { e.preventDefault(); running ? stop() : send(input.value.trim()); };
   input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!running) send(input.value.trim()); } };
   $('#ai-url').value = conf.url; $('#bridge-url').value = bridge.url;
-  $('#ai-model').onchange = e => { choice = options[e.target.value]; conf.model = choice.id; conf.base = choice.base; keep(); name(); online(choice.server); };
+  $('#ai-model').onchange = e => { if (!e.target.value) return; choose(options[e.target.value]); };
+  function choose(m) { choice = m; conf.model = choice.id; conf.base = choice.base; keep(); name(); online(choice.server); }
+
+  /* Claude and ChatGPT keys */
+  function keyRows() {
+    for (const row of document.querySelectorAll('[data-service]')) {
+      const id = row.dataset.service, k = cloud.key(id), $$ = s => row.querySelector(s);
+      $$('label').hidden = !!k; $$('.add').hidden = !!k; $$('.get').hidden = !!k; $$('.drop').hidden = !k;
+      if (k || !$$('.state').classList.contains('bad')) { $$('.state').textContent = k ? trouble[id] || `Connected with the key ending in ${k.slice(-4)}.` : ''; $$('.state').classList.toggle('bad', !!(k && trouble[id])); }
+      $$('.state').hidden = !$$('.state').textContent;
+    }
+  }
+  for (const [id, s] of Object.entries(cloud.SERVICES)) {
+    const row = document.createElement('div'); row.dataset.service = id; row.setAttribute('role', 'group'); row.setAttribute('aria-label', s.name);
+    row.innerHTML = `<h4>${s.name}</h4><p class="state" role="status" hidden></p><label>API key <input type="password" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="${s.hint}"></label><div class="row"><button type="button" class="solid add">Connect</button><a class="get" href="${s.keys}" target="_blank" rel="noopener noreferrer">Get a key from ${s.company}</a><button type="button" class="quiet drop"><svg><use href="#i-trash-2"/></svg>Remove key</button></div>`;
+    const input = row.querySelector('input'), state = row.querySelector('.state'), add = row.querySelector('.add');
+    const tell = (text, bad) => { state.textContent = text; state.hidden = !text; state.classList.toggle('bad', !!bad); };
+    add.onclick = async () => {
+      const k = input.value.trim();
+      if (!k || /[^\x21-\x7e]/.test(k)) { tell(k ? 'That does not look like an API key.' : 'Paste your key first.', true); return input.focus(); }
+      add.disabled = true; tell('Checking the key…');
+      try {
+        const { list } = await cloud.models(id, k);
+        cloud.setKey(id, k, $('#key-keep').checked); input.value = ''; tell(''); trouble[id] = '';
+        choose(cloud.preferred(id, list)); await linking; await link(); toast(`${s.name} connected`);
+      } catch (e) { tell(e.message, true); }
+      add.disabled = false;
+    };
+    input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add.click(); } };
+    row.querySelector('.drop').onclick = async () => {
+      if (!await ask({ title: `Remove your ${s.name} key?`, text: `Quire forgets the key. It still works until you delete it on ${s.company}’s website.`, yes: 'Remove', icon: 'trash-2' })) return;
+      cloud.setKey(id, ''); trouble[id] = ''; known[id] = null;
+      if (choice?.cloud === id) { stop(); choice = null; } if (conf.base === s.base) { conf.model = conf.base = ''; keep(); }
+      keyRows(); await linking; link();
+    };
+    $('#key-list').append(row);
+  }
+  $('#key-keep').checked = cloud.remembered();
+  $('#key-keep').onchange = e => { const all = Object.keys(cloud.SERVICES).map(id => [id, cloud.key(id)]); for (const [id, k] of all) cloud.setKey(id, k, e.target.checked); };
+  keyRows();
   $('#ai-connect').onclick = async () => {
     conf.url = $('#ai-url').value.trim().replace(/\/+$/, ''); keep();
     const b = $('#bridge-url').value.trim().replace(/\/+$/, '');

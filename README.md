@@ -14,6 +14,8 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/folder.js`: folder scanning
 - `js/annotate.js`: highlights and notes
 - `js/chat.js`: Ask AI panel
+- `js/shortcuts.js`: key names and the list of shortcuts
+- `js/cloud.js`: Claude and ChatGPT, with your own API key
 - `js/notefile.js`: reads and writes the notes files
 - `js/export.js`: the Markdown format, with page and CFI
 - `js/motion.js`: shared animation, skipped when Reduce Motion is on
@@ -26,6 +28,26 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 Icons are from [Lucide](https://lucide.dev) (ISC License, `icons/LUCIDE-LICENSE.txt`).
 
 Not supported: DRM-protected books, and exact fixed-layout pages (comics, picture books), which are reflowed as text.
+
+## Keyboard shortcuts
+
+Press **⌘ /** on a Mac or **Ctrl /** on Windows for the full list, also in the library sidebar and under **Aa**.
+
+| | Mac | Windows |
+|---|---|---|
+| Turn pages | ← → or Space | ← → or Space |
+| Previous or next chapter | ⇧ ← or ⇧ → | Shift ← or Shift → |
+| Start or end of the book | ⌘ ↑ or ⌘ ↓ | Ctrl Home or Ctrl End |
+| Text size: larger, smaller, usual | ⌘ +, ⌘ −, ⌘ 0 | Ctrl +, Ctrl −, Ctrl 0 |
+| Text settings | ⌘ , | Ctrl , |
+| Contents, Notes, Ask AI | T, N, A | T, N, A |
+| Pen, light, full screen | M, L, F | M, L, F |
+| With a sentence selected: highlight, note, ask, copy | H, N, A, ⌘ C | H, N, A, Ctrl C |
+| Back to the library | ⌘ [ | Alt ← |
+| Search the library | ⌘ F or / | Ctrl F or / |
+| Add an EPUB (library) | ⌘ O | Ctrl O |
+
+While a book is open, the text size keys change the book instead of the browser's zoom.
 
 ## Notes and prompts
 
@@ -42,6 +64,14 @@ In Ask AI, the settings button opens the model, prompts and connection. **Prompt
 ## Folders
 
 **Choose folder** in the sidebar shows every EPUB in a folder and its subfolders, with covers, beside the books you added yourself. Opening one keeps a copy in the browser. After adding files to the folder, use **Rescan**. Chrome and Edge remember the folder between visits; other browsers ask for it again before opening a book that is not yet on the shelf.
+
+## Claude and ChatGPT
+
+Open **Ask AI**, then its settings, and paste an API key from [Anthropic](https://platform.claude.com/settings/keys) or [OpenAI](https://platform.openai.com/api-keys). Questions are charged to your API account there. Quire then lists the models your key can use.
+
+- The page talks to the service directly. There is no server in between, and a key is only sent to the service it belongs to.
+- Quire never picks an online model for you. Once you choose one, each question is sent with the selected sentence, its paragraph, the book's title, author and chapter, and the chat so far.
+- Keys are kept in this browser's storage, unencrypted. Other pages on the same web address (for GitHub Pages, everything under `<name>.github.io`) can read it. Use a key made only for Quire, with a spending limit, or untick **Remember keys in this browser** to forget it when the tab closes.
 
 ## Local AI
 
