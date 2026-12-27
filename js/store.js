@@ -27,8 +27,9 @@ export const patch = (id, change) => run(['books'], 'readwrite', t => {
 });
 export const remove = id => run(['books', 'files'], 'readwrite', t => { t.objectStore('files').delete(id); t.objectStore('books').delete(id); });
 
+// Notes now live in Markdown files (notefile.js). These reach the ones older versions kept here, until they are moved.
 export const notes = book => run(['notes'], 'readonly', t => t.objectStore('notes').index('book').getAll(book));
 export const allNotes = () => run(['notes'], 'readonly', t => t.objectStore('notes').getAll());
-export const putNotes = list => run(['notes'], 'readwrite', t => { const s = t.objectStore('notes'); list.forEach(n => s.put(n)); });
+export const dropNotes = ids => run(['notes'], 'readwrite', t => { const s = t.objectStore('notes'); ids.forEach(id => s.delete(id)); });
 export const kv = key => run(['kv'], 'readonly', t => t.objectStore('kv').get(key));
 export const setKv = (key, value) => run(['kv'], 'readwrite', t => { value === undefined ? t.objectStore('kv').delete(key) : t.objectStore('kv').put(value, key); });

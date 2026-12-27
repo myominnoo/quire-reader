@@ -2,6 +2,7 @@ import { Epub } from './epub.js';
 import { Reader } from './reader.js';
 import * as store from './store.js';
 import { initFolder } from './folder.js';
+import { initLibrary } from './library.js';
 import { initNotes } from './annotate.js';
 import { initChat } from './chat.js';
 import { initBridge, sharePage, sync } from './bridge.js';
@@ -20,7 +21,7 @@ try { Object.assign(settings, JSON.parse(localStorage.quire || '{}')); } catch {
 const full = () => ({ ...settings, stack: (FACES[settings.font] || FACES.serif)[1] });
 
 const reader = new Reader($('#stage'));
-let book, bookId, back, covers = [], opening = 0;
+let book, bookId, back, wanted, opening = 0;
 
 let tt;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 5000); }
@@ -31,11 +32,11 @@ for (const [k, [name, stack]] of Object.entries(FACES)) {
 }
 function showSettings() {
   root.dataset.theme = settings.theme;
-  $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue(book ? '--page' : '--desk').trim();
+  $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--desk').trim();
   document.querySelectorAll('[data-set] button').forEach(b => b.setAttribute('aria-pressed', settings[b.parentElement.dataset.set] === b.value));
   $('#size').value = settings.size; $('#size-out').textContent = settings.size;
   $('#leading').value = settings.leading; $('#leading-out').textContent = settings.leading.toFixed(1);
-  $('#smaller').disabled = settings.size <= 12; $('#larger').disabled = settings.size >= 36;
+  $('#reader').classList.toggle('double', settings.view === 'double');
 }
 function set(change) {
   Object.assign(settings, change);
@@ -47,7 +48,7 @@ const resize = d => set({ size: Math.max(12, Math.min(36, settings.size + d)) })
 document.querySelectorAll('[data-set]').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) set({ [g.dataset.set]: b.value }); });
 $('#size').oninput = e => set({ size: +e.target.value });
 $('#leading').oninput = e => set({ leading: +e.target.value });
-$('#smaller').onclick = () => resize(-1); $('#larger').onclick = () => resize(1);
+document.querySelectorAll('[data-light]').forEach(b => b.onclick = () => { const all = ['light', 'sepia', 'dark']; set({ theme: all[(all.indexOf(settings.theme) + 1) % 3] }); });
 
 /* Panels */
 const panels = { '#contents': '#b-toc', '#type': '#b-type' };
@@ -64,6 +65,31 @@ function panel(id) {
 $('#b-toc').onclick = () => panel('#contents'); $('#b-type').onclick = () => panel('#type');
 $('[data-close]').onclick = () => panel();
 $('#stage').addEventListener('click', () => panel());
+// The space around the page turns pages too.
+$('#reader').onclick = e => {
+  if (e.target !== $('#reader')) return;
+  if (document.querySelector('#contents.on,#type.on')) return panel();
+  const r = $('#stage').getBoundingClientRect(); reader.tap(e.clientX < r.left + r.width / 2 ? 0 : r.width);
+};
+
+/* Side panel: Notes and Ask AI. Beside the page when there is room, over it when there is not. */
+const roomy = () => innerWidth >= 1060;
+function side(tab, keep = true) {
+  const box = $('#side'), had = box.contains(document.activeElement);
+  box.hidden = !tab; $('#reader').classList.toggle('sided', !!tab); $('#b-side').setAttribute('aria-expanded', !!tab);
+  $('#notes-pane').hidden = tab !== 'notes'; $('#ask-pane').hidden = tab !== 'ask';
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  if (keep && roomy()) { settings.side = tab || ''; localStorage.quire = JSON.stringify(settings); }
+  if (tab === 'notes') notes.list();
+  notes.place();
+  if (!tab && had) $('#b-side').focus();
+}
+const sideTab = () => $('#side').hidden ? '' : $('#ask-pane').hidden ? 'notes' : 'ask';
+const openSide = tab => { panel(); tab === 'ask' ? chat.open() : side(tab); };
+$('#b-side').onclick = () => $('#side').hidden ? openSide(settings.side || 'notes') : side();
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openSide(b.dataset.tab));
+$('#side-close').onclick = () => side();
+$('#side').onkeydown = e => { if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); side(); } };
 
 /* Reading */
 async function openBook(id) {
@@ -82,12 +108,16 @@ async function openBook(id) {
       btn.onclick = () => { panel(); jump(() => reader.show(t.index, { hash: t.hash })); };
       li.append(btn); return li;
     }));
-    showSettings(); notes.room(await store.notes(id));
+    showSettings();
+    const saved = await notes.peek(id, b).catch(() => []), tab = settings.side ?? (saved.length ? 'notes' : '');
     if (job !== opening) return;
+    side(roomy() ? tab : '', false);
     await reader.open(b, full(), rec.pos);
     if (job !== opening) return;
     await notes.load();
+    if (sideTab() === 'ask') chat.link();
     store.patch(id, { opened: Date.now() });
+    if (wanted?.book === id) { const n = wanted.note; wanted = null; await notes.go(n); }
   } catch (e) { if (job === opening) { leave(); fail(e); } }
 }
 function fail(e) { console.error(e); toast(e.message || 'Something went wrong with this book.'); }
@@ -98,7 +128,7 @@ function leave() {
   $('#reader').hidden = true; $('#library').hidden = false; document.title = 'Quire';
   if (document.fullscreenElement) document.exitFullscreen();
   if (location.hash) history.replaceState(null, '', location.pathname);
-  showSettings(); shelf();
+  showSettings(); library.refresh().catch(fail);
 }
 let st;
 function save() {
@@ -131,7 +161,7 @@ function keys(e) {
   const onButton = e.target.closest?.('button');
   const act = { ArrowRight: () => reader.turn(1), PageDown: () => reader.turn(1), ArrowLeft: () => reader.turn(-1), PageUp: () => reader.turn(-1),
     ' ': onButton ? null : () => reader.turn(e.shiftKey ? -1 : 1), '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1),
-    f: fullscreen, t: () => panel('#contents'), m: pen, Escape: () => { if (!notes.close()) panel(); } }[e.key];
+    f: fullscreen, t: () => panel('#contents'), m: pen, n: () => sideTab() === 'notes' ? side() : openSide('notes'), Escape: () => { if (!notes.close()) panel(); } }[e.key];
   if (act) { e.preventDefault(); act(); }
 }
 addEventListener('keydown', keys);
@@ -143,48 +173,44 @@ addEventListener('hashchange', route);
 /* Highlights, notes and AI */
 let chosen = null, pt;
 const chapterName = () => $('#chapter').textContent;
+const folder = initFolder({ addFiles, toast, openId: id => location.hash = id, listed: () => library.refresh().catch(fail), changed: async () => { await moveNotes(); await notes.load(); if (!book) await library.refresh(); } });
+const library = initLibrary({ folder, toast, openId: id => location.hash = id, savedNotes: () => notes.all(), openNote: (id, note) => { wanted = { book: id, note }; location.hash = id; } });
 const notes = initNotes({
-  reader, toast, jump, sync: () => sync(), layout: () => ({ on: settings.margin === 'on', double: settings.view === 'double' }), current: () => ({ id: bookId, book }), ask: a => { panel(); chat.open(a); },
+  folder, reader, toast, jump, sync: () => sync(), markers: () => settings.margin === 'on', reveal: () => { if (!roomy()) side(); }, current: () => ({ id: bookId, book }), ask: a => { panel(); chat.open(a); },
   picked: a => { chosen = a; if (a) { panel(); $('#toast').hidden = true; } share(); },
 });
 const chat = initChat({
-  toast, addNote: (a, text) => notes.addNote(a, text),
+  toast, show: () => side('ask'), online: s => { $('#ai-line').hidden = !s; $('#ai-line span').textContent = s ? `${s} connected` : ''; },
+  addNote: (a, text) => notes.addNote(a, text),
   context: a => ({ at: a, quote: a.quote, title: book.title, author: book.author, chapter: chapterName(), passage: reader.passage(a.s) }),
 });
 function share() {
   clearTimeout(pt);
   pt = setTimeout(() => { if (book && reader.shown === book) sharePage({ book_id: bookId, title: book.title, author: book.author, chapter: chapterName(), percent: Math.round(reader.progress() * 100), selected: chosen?.quote || null, page_text: reader.pageText() }); }, 500);
 }
-initBridge(async () => { await notes.load(); share(); });
-reader.addEventListener('tap', e => { if (notes.close()) e.preventDefault(); });
+initBridge({ book: () => book && { id: bookId, title: book.title, author: book.author }, share, refresh: notes.refresh, snapshot: notes.snapshot, merge: async more => { const ok = await notes.merge(more); share(); return ok; } });
+document.addEventListener('visibilitychange', () => document.hidden || notes.refresh());
+addEventListener('focus', () => notes.refresh());
+// Notes an older version kept in the browser move to files as soon as there is a folder for them.
+async function moveNotes() {
+  if (await folder.access() !== 'granted') return;
+  const all = await store.allNotes();
+  await store.dropNotes(all.filter(n => n.deleted).map(n => n.id));
+  for (const id of new Set(all.filter(n => !n.deleted).map(n => n.book))) {
+    if (id === bookId) continue;
+    const blob = await store.file(id);
+    if (blob) try { await notes.move(id, await Epub.open(blob)); } catch (e) { console.error(e); }
+  }
+  store.setKv('bridge');
+}
+reader.addEventListener('tap', e => {
+  if (notes.close()) e.preventDefault();
+  else if (!roomy() && sideTab()) { side(); e.preventDefault(); }
+});
 reader.addEventListener('moved', share);
 function pen() { reader.marking = !reader.marking; $('#pen').setAttribute('aria-pressed', reader.marking); if (reader.marking) toast('Tap a sentence to mark it. Swipe or use the arrows to turn pages.'); else notes.close(); }
-$('#pen').onclick = pen; $('#b-chat').onclick = () => { panel(); chat.toggle(); };
-document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
-  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  $('#toc').hidden = b.dataset.tab !== 'toc'; $('#notes-pane').hidden = b.dataset.tab !== 'notes';
-});
-
-/* Shelf */
-async function shelf() {
-  const books = (await store.list()).sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
-  covers.forEach(URL.revokeObjectURL); covers = [];
-  $('#empty').hidden = books.length > 0;
-  $('#shelf').replaceChildren(...books.map(b => {
-    const el = (n, c, t) => Object.assign(document.createElement(n), { className: c || '', textContent: t || '' });
-    const li = el('li'), open = el('button', 'open'), cover = el('span', 'cover', b.cover ? '' : b.title);
-    if (b.cover) { const u = URL.createObjectURL(b.cover); covers.push(u); const img = el('img'); img.alt = ''; img.src = u; cover.classList.add('img'); cover.append(img); }
-    open.append(cover, el('b', '', b.title), el('span', 'by', b.author)); open.onclick = () => location.hash = b.id;
-    const bar = el('progress'); bar.value = b.pct || 0; bar.setAttribute('aria-label', 'Read');
-    const del = el('button', 'del'); del.innerHTML = '<svg><use href="#i-bin"/></svg>'; del.title = 'Remove'; del.setAttribute('aria-label', `Remove ${b.title}`);
-    del.onclick = async () => { if (confirm(`Remove “${b.title}”, your place, highlights and notes from this device?`)) {
-      const t = Date.now(), gone = await store.notes(b.id);
-      await store.putNotes(gone.map(n => ({ ...n, deleted: true, dirty: true, updated: Math.max(t, n.updated + 1) })));
-      await store.remove(b.id); sync(); shelf();
-    } };
-    li.append(open, bar, del); return li;
-  }));
-}
+$('#pen').onclick = pen;
+/* Adding books */
 async function addFiles(files) {
   let last, added = 0;
   for (const f of files) {
@@ -192,15 +218,15 @@ async function addFiles(files) {
       const b = await Epub.open(f);
       const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
       const id = [...hash.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join('');
-      if (!await store.get(id)) await store.add({ id, title: b.title, author: b.author, cover: await b.cover(), added: Date.now(), pct: 0 }, new Blob([f], { type: 'application/epub+zip' }));
+      if (await store.get(id)) await store.patch(id, { name: f.name });
+      else await store.add({ id, name: f.name, title: b.title, author: b.author, cover: await b.cover(), added: Date.now(), pct: 0 }, new Blob([f], { type: 'application/epub+zip' }));
       last = id; added++;
     } catch (e) { console.error(e); toast(`${f.name}: ${e.message}`); }
   }
   if (added) navigator.storage?.persist?.();
-  if (added === 1 && files.length === 1) location.hash = last; else await shelf();
-  sync(); return last;
+  if (added === 1 && files.length === 1) location.hash = last; else await library.refresh();
+  return last;
 }
-initFolder({ addFiles, toast, openId: id => location.hash = id });
 document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => $('#file').click());
 $('#file').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
 $('#sample').onclick = async () => {
@@ -221,4 +247,4 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $
 $('#install').onclick = () => { prompt?.prompt(); $('#install').hidden = true; };
 navigator.serviceWorker?.register('sw.js').catch(console.error);
 
-showSettings(); shelf().catch(fail); route();
+showSettings(); library.refresh().catch(fail); route();

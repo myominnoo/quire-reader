@@ -1,12 +1,12 @@
-// Lists every EPUB under a folder the reader picks. Books are read in place and only copied to the shelf when opened.
+// Finds every EPUB under a folder the reader picks. Books are read in place and only copied to the shelf when opened.
 import { Epub } from './epub.js';
 import * as store from './store.js';
 const $ = s => document.querySelector(s);
 
-export function initFolder({ addFiles, openId, toast }) {
+export function initFolder({ addFiles, toast, changed, listed }) {
   const native = () => 'showDirectoryPicker' in window, input = $('#dir');
-  let folder = null, live = new Map(), scan = 0;
-  if (!native() && !('webkitdirectory' in input)) { $('#pick-dir').hidden = true; return; }
+  let folder = null, live = new Map(), scan = 0, working = false;
+  if (!native() && !('webkitdirectory' in input)) document.querySelectorAll('[data-dir]').forEach(b => b.hidden = true);
 
   async function* walk(dir, base = '') {
     for await (const h of dir.values()) {
@@ -15,13 +15,23 @@ export function initFolder({ addFiles, openId, toast }) {
       else if (/\.epub$/i.test(h.name)) yield [base + h.name, h];
     }
   }
+  // Notes are written beside the books, so ask for both; reading alone is enough to open a book.
   async function allowed() {
-    const o = { mode: 'read' }, h = folder.handle;
-    return await h.queryPermission(o) === 'granted' || await h.requestPermission(o) === 'granted';
+    const o = { mode: 'readwrite' }, h = folder.handle, had = await h.queryPermission(o) === 'granted';
+    if (!had && await h.requestPermission(o) === 'granted') changed();
+    return await h.queryPermission({ mode: 'read' }) === 'granted';
+  }
+  // A small copy of the cover, so a folder of large books stays quick to show.
+  async function thumb(blob) {
+    if (!blob) return null;
+    try {
+      const m = await createImageBitmap(blob, { resizeWidth: 360, resizeQuality: 'high' }), c = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height });
+      c.getContext('2d').drawImage(m, 0, 0); m.close(); return await new Promise(ok => c.toBlob(ok, 'image/webp', .82));
+    } catch { return null; }
   }
   async function run(name, handle, source) {
     const job = ++scan, old = new Map((folder?.files || []).map(f => [f.path, f])), files = [], seen = new Map();
-    status(`Scanning ${name}…`);
+    working = true; listed(); status(`Scanning ${name}…`);
     try {
       const todo = [];
       for await (const [path, get] of source) { todo.push([path, get]); if (todo.length % 25 === 0) status(`Found ${todo.length} EPUBs…`); }
@@ -33,8 +43,8 @@ export function initFolder({ addFiles, openId, toast }) {
             const f = get.getFile ? await get.getFile() : get, was = old.get(path);
             if (!get.getFile) seen.set(path, f);
             Object.assign(rec, { size: f.size, time: f.lastModified });
-            if (was && was.size === rec.size && was.time === rec.time && !was.error) Object.assign(rec, was);
-            else { const b = await Epub.open(f, true); rec.title = b.title; rec.author = b.author; }
+            if (was && was.size === rec.size && was.time === rec.time && !was.error && 'cover' in was) Object.assign(rec, was);
+            else { const b = await Epub.open(f, true); rec.title = b.title; rec.author = b.author; rec.cover = await thumb(await b.cover()); if (was?.book && was.size === rec.size) rec.book = was.book; }
           } catch (e) { rec.error = e.message || 'This file could not be read.'; }
           files.push(rec);
           if (++done % 10 === 0) status(`Read ${done} EPUBs…`);
@@ -45,27 +55,16 @@ export function initFolder({ addFiles, openId, toast }) {
       folder = { name, handle, files }; live = seen;
       await store.setKv('folder', folder);
     } catch (e) { console.error(e); toast(`The folder could not be scanned: ${e.message}`); }
-    if (job === scan) draw();
+    if (job === scan) { working = false; draw(); if (handle) await changed(); }
   }
-  const status = t => { $('#folder').hidden = false; $('#folder-info').textContent = t; };
+  const status = t => { $('#folder-info').hidden = !t; $('#folder-info').textContent = t; };
   function draw() {
-    $('#folder').hidden = !folder;
-    if (!folder) return;
-    const n = folder.files.length, q = $('#folder-find').value.trim().toLowerCase();
-    $('#folder h2').textContent = folder.name;
-    $('#folder-info').textContent = n ? `${n} EPUB${n === 1 ? '' : 's'}, including subfolders` : 'No EPUBs found in this folder or its subfolders.';
-    $('#folder-find').hidden = n < 8;
-    const make = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
-    $('#folder-list').replaceChildren(...folder.files.filter(f => !q || `${f.title} ${f.author} ${f.path}`.toLowerCase().includes(q)).map(f => {
-      const li = make('li', '', ''), about = make('div', '', ''), b = make('button', 'quiet', 'Open');
-      about.append(make('b', '', f.title), make('span', '', f.error || [f.author, f.path].filter(Boolean).join(' · ')));
-      b.setAttribute('aria-label', `Open ${f.title}`); b.disabled = !!f.error;
-      b.onclick = () => open(f).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); });
-      li.append(about, b); return li;
-    }));
+    const n = folder?.files.length;
+    status(!folder ? 'Choose the folder where you keep your EPUBs. Your notes are saved there too.' : `${n} EPUB${n === 1 ? '' : 's'}`);
+    $('#rescan').hidden = $('#forget').hidden = !folder; $('#pick-dir').textContent = folder ? 'Change' : 'Choose folder';
+    listed();
   }
   async function open(f) {
-    if (f.book && await store.get(f.book)) return openId(f.book);
     let file = live.get(f.path);
     if (folder.handle) {
       if (!await allowed()) return toast('Quire needs permission to read that folder.');
@@ -79,7 +78,7 @@ export function initFolder({ addFiles, openId, toast }) {
   }
   async function pick() {
     if (!native()) return input.click();
-    try { const h = await showDirectoryPicker({ id: 'quire-books', mode: 'read' }); await run(h.name, h, walk(h)); }
+    try { const h = await showDirectoryPicker({ id: 'quire-books', mode: 'readwrite' }); await run(h.name, h, walk(h)); return true; }
     catch (e) { if (e.name !== 'AbortError') toast(e.message); }
   }
   input.onchange = () => {
@@ -88,9 +87,38 @@ export function initFolder({ addFiles, openId, toast }) {
     input.value = '';
     run(name, null, fs.map(f => [f.webkitRelativePath.split('/').slice(1).join('/'), f]));
   };
-  $('#pick-dir').onclick = pick;
+  document.querySelectorAll('[data-dir]').forEach(b => b.onclick = pick);
   $('#rescan').onclick = async () => { if (!folder?.handle) return pick(); if (await allowed()) run(folder.name, folder.handle, walk(folder.handle)); };
-  $('#forget').onclick = async () => { scan++; folder = null; live.clear(); await store.setKv('folder'); draw(); };
-  $('#folder-find').oninput = draw;
-  store.kv('folder').then(f => { folder = f || null; draw(); }).catch(console.error);
+  $('#forget').onclick = async () => { scan++; working = false; folder = null; live.clear(); await store.setKv('folder'); draw(); changed(); };
+  const loaded = store.kv('folder').then(f => { folder = f || null; draw(); }).catch(console.error);
+
+  /* Where notes are saved */
+  // 'granted', 'prompt' (chosen, but the browser wants a fresh yes), 'none', or 'unsupported'
+  async function access() {
+    await loaded;
+    if (!native()) return 'unsupported';
+    if (!folder?.handle) return 'none';
+    return await folder.handle.queryPermission({ mode: 'readwrite' }) === 'granted' ? 'granted' : 'prompt';
+  }
+  // Call from a click. Asks for whatever is missing.
+  async function ready() {
+    const now = await access();
+    if (now === 'granted') return true;
+    if (now === 'prompt') { await allowed(); if (await access() === 'granted') return true; toast(`Notes were not saved. Quire needs permission to change files in “${folder.name}”.`); return false; }
+    const box = $('#ask-folder'), can = now === 'none';
+    $('#ask-can').hidden = !can; $('#ask-cannot').hidden = can; $('#ask-pick').hidden = !can;
+    box.returnValue = ''; box.showModal();
+    return new Promise(done => {
+      $('#ask-pick').onclick = async () => { if (await pick()) box.close('yes'); };
+      box.onclose = async () => done(box.returnValue === 'yes' && await access() === 'granted');
+    });
+  }
+  const clean = t => t.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 120) || 'Book';
+  // The EPUB's own path in the folder, or its file name at the top level when it came from elsewhere.
+  async function path(id, rec, book) {
+    const size = (await store.file(id))?.size, name = rec?.name;
+    const same = folder.files.filter(f => f.size === size && f.title === book.title);
+    return (folder.files.find(f => f.book === id) || same.find(f => f.path.split('/').pop() === name) || same[0])?.path || clean((name || book.title).replace(/\.epub$/i, '')) + '.epub';
+  }
+  return { access, ready, path, open, files: () => folder?.files || [], busy: () => working, root: () => folder.handle, name: () => folder?.name };
 }

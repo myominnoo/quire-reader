@@ -1,106 +1,108 @@
-// Highlights and notes: the small bar beside a sentence, and the Notes list.
+// Highlights and notes: the small bar beside a sentence, the markers on the page, and the Notes panel.
 import * as store from './store.js';
 import { COLORS } from './reader.js';
+import { noteFiles } from './notefile.js';
+import { markdown } from './export.js';
+import { rich } from './text.js';
 const $ = s => document.querySelector(s);
 
-export function initNotes({ reader, current, ask, jump, toast, sync, picked, layout }) {
+export function initNotes({ reader, current, ask, jump, toast, sync, picked, markers, reveal, folder }) {
   let notes = [], active = null; // active: a stored note, or a fresh { i, s, e, quote }
   const bar = $('#mark'), box = $('#note-text');
   const live = () => notes.filter(n => !n.deleted);
   const placed = () => live().filter(n => n.i != null);
   const paint = () => { reader.setMarks(placed(), active); margin(); };
-
-  /* Notes beside the page: cards level with their highlights when there is room, small markers when there is not. */
-  const rail = $('#margin'), shell = $('#reader');
-  let wide = false, expanded = null, cards = [];
-  function room(list = live()) {
-    const { on, double } = layout();
-    wide = on && innerWidth >= (double ? 1100 : 960) && list.some(n => n.note && !n.deleted);
-    shell.classList.toggle('railed', wide); shell.style.setProperty('--half', double ? '632px' : '376px');
-    return on;
-  }
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+  const beside = () => $('#notes-pane').offsetHeight > 0;
+
+  // Small markers at the page's edge, level with sentences that have a note.
+  const rail = $('#margin');
   function margin() {
-    const on = room(), here = !on || !reader.flow ? [] : placed().filter(n => n.note && n.i === reader.index)
+    const y0 = rail.getBoundingClientRect().top; let y = 0;
+    const here = !markers() || !reader.flow ? [] : placed().filter(n => n.note && n.i === reader.index)
       .map(n => ({ n, at: reader.spot(n.s, n.e) })).filter(x => x.at).sort((a, b) => a.at.top - b.at.top);
-    const y0 = rail.getBoundingClientRect().top;
-    cards = here.map(({ n, at }) => ({ n, want: at.top - y0, box: wide ? card(n) : dot(n) }));
-    rail.replaceChildren(...cards.map(c => c.box));
-    for (const c of cards) if (wide) { const p = c.box.querySelector('p'); c.box.classList.remove('full'); c.box.querySelector('.more').hidden = p.scrollHeight <= p.clientHeight + 1; c.box.classList.toggle('full', c.n.id === expanded); }
-    stack();
+    rail.replaceChildren(...here.map(({ n, at }) => {
+      const b = el('button', 'dot', ''); b.dataset.tone = n.color; b.title = 'Read note';
+      b.setAttribute('aria-label', `Read note: ${n.note.slice(0, 60)}`); b.onclick = () => open(n);
+      y = Math.max(y, at.top - y0); b.style.top = y + 'px'; y += 34; return b;
+    }));
   }
-  function dot(n) {
-    const b = el('button', 'dot', ''); b.dataset.tone = n.color; b.title = 'Read note';
-    b.setAttribute('aria-label', `Read note: ${n.note.slice(0, 60)}`); b.onclick = () => open(n); return b;
-  }
-  function card(n) {
-    const box = el('article', 'card', ''), p = el('p', '', n.note), row = el('div', 'row', ''), more = el('button', 'more', ''), change = el('button', '', 'Edit');
-    box.dataset.tone = n.color; box.dataset.id = n.id;
-    const show = on => { box.classList.toggle('full', on); more.textContent = on ? 'Show less' : 'Show more'; more.setAttribute('aria-expanded', on); if (!on) p.scrollTop = 0; };
-    show(n.id === expanded);
-    more.onclick = () => {
-      const on = expanded !== n.id; expanded = on ? n.id : null;
-      for (const c of cards) if (c.n.id !== n.id) c.box.close();
-      show(on); stack();
-    };
-    box.close = () => show(false);
-    change.onclick = () => { open(n); edit(true); };
-    // Pointing at a card shows which passage it belongs to.
-    const point = on => { if (!active) reader.setMarks(placed(), on ? n : null); };
-    box.onpointerenter = () => point(true); box.onpointerleave = () => point(false);
-    row.append(more, change); box.append(p); if (n.by === 'ai') box.append(el('span', 'by', 'Added by an AI tool')); box.append(row);
-    return box;
-  }
-  // Keeps cards in order without overlap, as near their passages as the height allows.
-  function stack() {
-    const gap = wide ? 10 : 2, H = rail.clientHeight; let y = 0;
-    for (const c of cards) { c.h = c.box.offsetHeight; c.y = Math.max(y, c.want); y = c.y + c.h + gap; }
-    let end = H - 4;
-    for (const c of cards.toReversed()) { c.y = Math.min(c.y, end - c.h); end = c.y - gap; }
-    y = 0;
-    for (const c of cards) { c.y = Math.max(y, c.y); y = c.y + c.h + gap; c.box.style.top = c.y + 'px'; }
-  }
-  rail.onclick = e => { if (e.target === rail) reader.tap(reader.stage.clientWidth); };
   addEventListener('resize', () => { if (current().book) margin(); });
 
+  const files = noteFiles(folder);
+  let source = 'none', saved = '';
+  // The saved notes of a book; from the browser only while an older version's notes still wait to be moved.
+  async function peek(id, book) {
+    source = await folder.access();
+    return source === 'granted' ? files.load(id, book).finally(async () => { if (current().id === id) saved = (await store.get(id))?.notesFile || ''; }) : (await store.notes(id)).filter(n => !n.deleted);
+  }
+  function prompt() {
+    const ask = source === 'prompt' ? `Allow access to “${folder.name()}” to show and save your notes.` : source === 'none' && notes.length ? 'Choose a folder to keep your notes as Markdown files.' : '';
+    $('#need').hidden = !ask; $('#need span').textContent = ask; $('#need-go').textContent = source === 'prompt' ? 'Allow' : 'Choose folder';
+  }
+  $('#need-go').onclick = () => folder.ready(); $('#need-no').onclick = () => { $('#need').hidden = true; };
   async function load() {
     const { id, book } = current();
-    if (!id) { notes = []; return close(); }
-    const got = await store.notes(id);
+    if (!id) { notes = []; $('#need').hidden = true; return close(); }
+    let got; try { got = await peek(id, book); } catch (e) { console.error(e); toast(e.message); got = []; }
     if (current().id !== id) return;
-    notes = got;
-    if (active?.id) active = live().find(n => n.id === active.id) || null;
+    notes = got; prompt();
+    if (active?.id) active = notes.find(n => n.id === active.id) || null;
     if (!active) bar.hidden = true;
     paint(); list();
+    if (source !== 'granted') return;
     // Notes written by an AI tool arrive as a quotation only; find where they belong.
-    const found = [];
-    for (const n of live().filter(n => n.i == null && !n.lost)) {
+    const found = new Map();
+    for (const n of notes.filter(n => n.i == null && !n.lost)) {
       const at = await book.find(n.quote, reader.index).catch(() => null);
       if (current().id !== id) return;
-      if (at) Object.assign(n, at, { updated: Math.max(Date.now(), n.updated + 1), dirty: true }); else n.lost = true;
-      found.push(n);
+      found.set(n.id, at || { lost: true });
     }
-    if (found.length) { await store.putNotes(found); paint(); list(); sync(); }
+    if (found.size) await change(all => all.map(n => found.has(n.id) ? { ...n, ...found.get(n.id) } : n));
+    sync();
   }
-  async function save(change) {
-    const t = Date.now(), old = active;
-    if (!old) return;
-    const n = { color: 'amber', note: '', created: t, id: crypto.randomUUID(), book: current().id, by: 'me', ...old, ...change, dirty: true };
-    n.updated = Math.max(t, (old.updated || 0) + 1);
-    const k = notes.findIndex(x => x.id === n.id);
-    if (k < 0) notes.push(n); else notes[k] = n;
-    active = n.deleted ? null : n;
-    paint(); list(); state();
-    try { await store.putNotes([n]); sync(); } catch (e) { console.error(e); toast('That change could not be saved.'); }
+  // Applies a change to the notes file and shows the result.
+  async function change(edit) {
+    const { id, book } = current();
+    try {
+      const next = await files.update(id, book, edit);
+      if (current().id === id) { notes = next; saved = (await store.get(id))?.notesFile || ''; paint(); list(); }
+      return true;
+    } catch (e) {
+      console.error(e);
+      toast(e.name === 'NotFoundError' ? 'The notes folder has moved or was deleted. Choose it again from the shelf.' : e.name === 'NotAllowedError' ? 'Quire no longer has permission to save in that folder.' : `Not saved. ${e.message}`);
+      return false;
+    }
+  }
+  async function refresh() {
+    const { id, book } = current();
+    if (!id || await folder.access() !== 'granted') return;
+    if (source !== 'granted' || await files.changed(id, book).catch(() => false)) await load();
+  }
+  async function save(edits) {
+    const base = active, { id } = current(), t = Date.now();
+    if (!base) return false;
+    if (await folder.access() !== 'granted' && !await folder.ready()) return false;
+    if (source !== 'granted') await load();
+    if (current().id !== id) return false;
+    const n = { color: 'amber', note: '', created: t, id: crypto.randomUUID(), by: 'me', ...base, ...edits };
+    active = n; reader.setMarks([...placed().filter(x => x.id !== n.id), ...(n.deleted ? [] : [n])], n.deleted ? null : n); state();
+    const ok = await change(all => {
+      const was = all.find(x => x.id === n.id), rest = all.filter(x => x.id !== n.id);
+      return n.deleted ? rest : [...rest, { ...n, ...was, ...edits, updated: Math.max(t, (was?.updated || 0) + 1) }];
+    });
+    if (active === n) active = ok ? notes.find(x => x.id === n.id) || null : base;
+    paint(); state(); if (ok) sync();
+    return ok;
   }
   function state() {
     bar.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', active?.color === b.dataset.color));
     $('#mark-del').hidden = !active?.id;
     $('#mark-note').textContent = active?.note ? 'Edit note' : 'Note';
-    $('#note-view').textContent = active?.note || '';
+    rich($('#note-view'), active?.note || '');
   }
   function open(a) {
-    active = a; box.value = a.note || ''; if (a.note) expanded = a.id;
+    active = a; box.value = a.note || '';
     bar.hidden = false; state(); paint(); edit(false); $('#note-view').scrollTop = 0; place(); picked(a);
   }
   function place() {
@@ -108,9 +110,9 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, lay
     if (!at) return;
     const w = bar.offsetWidth, h = bar.offsetHeight, top = at.top - h - 10;
     bar.style.left = Math.max(12, Math.min(innerWidth - w - 12, at.x - w / 2)) + 'px';
-    bar.style.top = Math.max(56, Math.min(innerHeight - h - 90, top >= 56 ? top : at.bottom + 10)) + 'px';
+    bar.style.top = Math.max(76, Math.min(innerHeight - h - 90, top >= 76 ? top : at.bottom + 10)) + 'px';
   }
-  function edit(on, focus = true) { $('#note-form').hidden = !on; $('#note-view').hidden = on || wide || !active?.note; bar.classList.toggle('editing', on); if (on && focus) { place(); box.focus(); } }
+  function edit(on, focus = true) { $('#note-form').hidden = !on; $('#note-view').hidden = on || beside() || !active?.note; bar.classList.toggle('editing', on); if (on && focus) { place(); box.focus(); } }
   function close() {
     if (bar.hidden && !active) return false;
     if (bar.contains(document.activeElement)) document.activeElement.blur();
@@ -125,27 +127,56 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, lay
   $('#mark-note').onclick = () => { edit($('#note-form').hidden); place(); };
   $('#mark-ask').onclick = () => { const a = active; close(); ask(a); };
   $('#mark-copy').onclick = () => navigator.clipboard.writeText(active.quote).then(() => toast('Copied'), () => toast('Copying is blocked in this browser.'));
-  $('#mark-del').onclick = async () => { if (!active.note || confirm('Delete this highlight and its note?')) { await save({ deleted: true }); close(); } };
-  $('#note-form').onsubmit = async e => { e.preventDefault(); await save({ note: box.value.trim() }); close(); };
+  $('#mark-del').onclick = async () => { if (!active.note || confirm('Delete this highlight and its note?')) { if (await save({ deleted: true })) close(); } };
+  $('#note-form').onsubmit = async e => { e.preventDefault(); if (await save({ note: box.value.trim() })) close(); };
 
+  /* The Notes panel: this page first, then the rest of the book. */
+  const expanded = new Set();
   function list() {
-    const { book } = current(), all = live().sort((a, b) => (a.i ?? 1e9) - (b.i ?? 1e9) || a.s - b.s);
+    const { book } = current(), all = live().sort((a, b) => (a.i ?? 1e9) - (b.i ?? 1e9) || a.s - b.s), focus = document.activeElement?.closest?.('#notes [data-id]')?.dataset.id;
     $('#export').hidden = !all.length; $('#notes-empty').hidden = all.length > 0;
-    $('#notes').replaceChildren(...all.map(n => {
-      const li = document.createElement('li'), b = document.createElement('button'), q = document.createElement('q');
-      q.textContent = n.quote; b.dataset.tone = n.color; b.append(q);
-      const small = [n.note, n.lost ? 'This quotation was not found in the book.' : '', n.by === 'ai' ? 'Added by an AI tool' : ''].filter(Boolean);
-      small.forEach((t, k) => { const s = document.createElement('span'); s.textContent = t; if (k || !n.note) s.className = 'by'; b.append(s); });
-      b.disabled = n.i == null || !book;
-      b.onclick = async () => { await jump(() => reader.show(n.i, { c: n.s })); open(n); };
-      li.append(b); return li;
-    }));
+    $('#notes-file').textContent = source === 'granted' && saved && all.length ? `Saved in ${folder.name()}/${saved}` : '';
+    if (!book) return $('#notes').replaceChildren();
+    const seen = n => n.i === reader.index && reader.shown === book && !!reader.spot(n.s, n.e);
+    const here = all.filter(seen), rest = all.filter(n => !here.includes(n));
+    $('#notes').replaceChildren(
+      ...here.length ? [el('h3', '', 'On this page'), ...here.map(n => card(n, true))] : [],
+      ...rest.length ? [el('h3', '', here.length ? 'Elsewhere in this book' : 'In this book'), ...rest.map(n => card(n, false))] : []);
+    for (const c of $('#notes').querySelectorAll('.card')) trim(c);
+    if (focus) $(`#notes [data-id="${CSS.escape(focus)}"] button`)?.focus();
   }
-  $('#export').onclick = () => {
-    const { book } = current(), rows = live().sort((a, b) => (a.i ?? 1e9) - (b.i ?? 1e9) || a.s - b.s);
-    const md = `# ${book.title}\n${book.author ? `\n${book.author}\n` : ''}\n` + rows.map(n => `> ${n.quote}\n${n.note ? `\n${n.note}\n` : ''}`).join('\n');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
-    a.download = `${book.title.replace(/[\\/:*?"<>|]/g, '')} notes.md`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  function trim(c) { const p = c.querySelector('p'), m = c.querySelector('.more'); if (p && p.offsetHeight && !c.classList.contains('full')) m.hidden = p.scrollHeight <= p.clientHeight + 1; }
+  function card(n, here) {
+    const box = el('article', 'card', ''), go = el('button', 'go', ''), row = el('div', 'row', '');
+    box.dataset.tone = n.color; box.dataset.id = n.id;
+    // On its own page the highlight is in view, so the card needs only the note.
+    const bare = here && n.note; if (bare) go.textContent = 'Show'; else go.append(el('q', '', n.quote));
+    go.className = bare ? '' : 'go'; go.setAttribute('aria-label', `Go to: ${n.quote.slice(0, 80)}`); go.disabled = n.i == null;
+    const visit = async () => { reveal(); if (!here) await jump(() => reader.show(n.i, { c: n.s })); open(n); };
+    go.onclick = visit; if (!bare) box.append(go);
+    if (n.note) {
+      const p = rich(el('p', '', ''), n.note), more = el('button', 'more', ''), change = el('button', '', 'Edit');
+      const show = on => { box.classList.toggle('full', on); more.textContent = on ? 'Show less' : 'Show more'; more.setAttribute('aria-expanded', on); };
+      show(expanded.has(n.id));
+      more.onclick = () => { const on = !expanded.has(n.id); on ? expanded.add(n.id) : expanded.delete(n.id); show(on); };
+      change.onclick = async () => { await visit(); edit(true); }; change.disabled = n.i == null;
+      row.append(more, change, ...bare ? [go] : []); box.append(p, row);
+    }
+    const extra = [n.lost && 'This quotation was not found in the book.', n.by === 'ai' && 'Added by an AI tool'].filter(Boolean).join(' ');
+    if (extra) box.append(el('small', '', extra));
+    // Pointing at a card shows which passage it belongs to.
+    if (here) { const point = on => { if (!active) reader.setMarks(placed(), on ? n : null); }; box.onpointerenter = () => point(true); box.onpointerleave = () => point(false); }
+    return box;
+  }
+  $('#export').onclick = async e => {
+    const { book } = current(), rows = live().sort((a, b) => (a.i ?? 1e9) - (b.i ?? 1e9) || a.s - b.s), button = e.currentTarget;
+    button.disabled = true;
+    try {
+      const md = await markdown(book, rows), a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+      a.download = `${book.title.replace(/[\\/:*?"<>|]/g, '')} notes.md`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch (err) { console.error(err); toast('The notes could not be exported.'); }
+    button.disabled = false;
   };
   reader.addEventListener('pick', e => open(live().find(n => n.i === e.detail.i && n.s === e.detail.s && n.e === e.detail.e) || e.detail));
   reader.addEventListener('hit', e => { const n = notes.find(n => n.id === e.detail); if (n) open(n); });
@@ -154,10 +185,14 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, lay
     const at = `${reader.index}:${reader.page}`;
     // A resize keeps the bar with its sentence; a page turn dismisses it.
     if (active && at !== last && !reader.anchor) close();
-    last = at; paint(); if (active) place();
+    last = at; paint(); list(); if (active) place();
   });
   return {
-    load, close, room,
-    addNote: (a, note) => { const old = live().find(n => a.id ? n.id === a.id : n.i === a.i && n.s === a.s && n.e === a.e); active = old || a; return save({ note: [old?.note, note].filter(Boolean).join('\n\n') }).then(close); },
+    load, peek, close, list, place, all: files.all,
+    go: async id => { const n = live().find(n => n.id === id); if (n?.i != null) { await jump(() => reader.show(n.i, { c: n.s })); open(n); } },
+    addNote: (a, note) => { const old = live().find(n => a.id ? n.id === a.id : n.i === a.i && n.s === a.s && n.e === a.e); active = old || a; return save({ note: [old?.note, note].filter(Boolean).join('\n\n') }).then(ok => { close(); return ok; }); },
+    move: files.load, refresh, snapshot: () => source === 'granted' ? notes : null,
+    // Changes made by AI tools through the bridge. The newer version of a note wins.
+    merge: more => change(all => { const by = new Map(all.map(n => [n.id, n])); for (const n of more) if (!(by.get(n.id)?.updated >= n.updated)) by.set(n.id, { ...by.get(n.id), ...n }); return [...by.values()]; }).then(async ok => { if (ok) await load(); return ok; }),
   };
 }

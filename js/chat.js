@@ -1,5 +1,6 @@
-// Floating chat that talks to a local, OpenAI-compatible AI (Llama, Ollama, LM Studio), directly or through the Quire bridge.
+// The Ask AI panel. It talks to a local, OpenAI-compatible AI (Llama, Ollama, LM Studio), directly or through the Quire bridge.
 import { bridge, connect, disconnect } from './bridge.js';
+import { rich } from './text.js';
 const $ = s => document.querySelector(s);
 // Usual ports, tried when the bridge is not there to say what is running. 8080 is llama.cpp's own default.
 const SERVERS = { 9931: 'Llama', 8080: '', 11434: 'Ollama', 1234: 'LM Studio' };
@@ -11,8 +12,9 @@ const PROMPTS = {
   Define: 'Define the difficult words in the selected sentence.',
 };
 
-export function initChat({ context, addNote, toast }) {
-  const box = $('#chat'), log = $('#chat-log'), input = $('#chat-text'), conf = { url: '', model: '', base: '' };
+// show() brings the panel into view; online(server) reports the AI in use, or null.
+export function initChat({ context, addNote, toast, show, online }) {
+  const box = $('#ask-pane'), seen = () => box.offsetHeight > 0, log = $('#chat-log'), input = $('#chat-text'), conf = { url: '', model: '', base: '' };
   try { Object.assign(conf, JSON.parse(localStorage.quireAI || '{}')); } catch {}
   let ctx = null, history = [], running = null, choice = null, options = [], linking = null, timer;
   const own = {};
@@ -21,13 +23,13 @@ export function initChat({ context, addNote, toast }) {
   const keep = () => localStorage.quireAI = JSON.stringify(conf);
 
   function open(sentence) {
-    if (sentence) { stop(); ctx = context(sentence); history = []; log.replaceChildren(); }
-    $('#chat-quote').hidden = !ctx; $('#chat-quote').textContent = ctx?.quote || '';
+    if (sentence) { stop(); ctx = context(sentence); history = []; log.replaceChildren(); whole(false); }
+    setting(false); $('#chat-quote').hidden = !ctx; $('#chat-quote span').textContent = ctx?.quote || '';
     $('#chips').hidden = !ctx;
-    box.hidden = false; fit(); input.focus();
+    show(); more(); input.focus();
     if (!running) link();
   }
-  function reset() { stop(); ctx = null; history = []; log.replaceChildren(); box.hidden = true; }
+  function reset() { stop(); ctx = null; history = []; log.replaceChildren(); $('#chat-quote').hidden = $('#chips').hidden = true; }
 
   async function models([url, port]) {
     const r = await fetch(url + '/models', { signal: AbortSignal.timeout(5000) });
@@ -36,7 +38,7 @@ export function initChat({ context, addNote, toast }) {
     const server = SERVERS[port] || (list.some(m => m.owned_by === 'llamacpp') ? 'Llama' : 'Local AI');
     // llama.cpp reports what is loaded and how much memory each model needs; other servers leave these out.
     return { server, list: list.filter(m => !/embed/i.test(m.id)).map(m => ({
-      base: url, id: m.id, ready: !m.status || m.status.value === 'loaded', loaded: m.status?.value === 'loaded',
+      server, base: url, id: m.id, ready: !m.status || m.status.value === 'loaded', loaded: m.status?.value === 'loaded',
       size: m.memory?.min?.devices?.reduce((n, d) => n + (d.model || 0) + (d.context || 0) + (d.compute || 0), 0) || Infinity })) };
   }
   async function addresses() {
@@ -67,12 +69,11 @@ export function initChat({ context, addNote, toast }) {
         const g = document.createElement('optgroup'); g.label = s.server;
         g.append(...s.list.map(m => new Option(m.id, all.indexOf(m)))); return g;
       }));
-      pick.value = all.indexOf(choice); name(); return true;
+      pick.value = all.indexOf(choice); name(); online(choice.server); return true;
     }
-    pick.replaceChildren();
-    if (!quiet) $('#chat-set').open = true;
+    pick.replaceChildren(); online(null);
     say(up.length ? 'The AI server is running, but no model is installed.' : conf.url ? 'Nothing answers at that AI address. Clear it to search automatically.' : 'No local AI found yet. Start Llama, Ollama or LM Studio.');
-    if (!box.hidden) timer = setTimeout(() => { if (!box.hidden && !choice) link(true); }, 5000);
+    if (seen()) timer = setTimeout(() => { if (seen() && !choice) link(true); }, 5000);
     return false;
   }
   const name = () => say(choice.id.split('/').pop());
@@ -80,8 +81,31 @@ export function initChat({ context, addNote, toast }) {
 
   function bubble(who, text) {
     const d = document.createElement('div'), p = document.createElement('p');
-    d.className = who; p.textContent = text; d.append(p); log.append(d); log.scrollTop = log.scrollHeight; return d;
+    d.className = who; p.textContent = text; d.append(p); log.append(d); return d;
   }
+  // A new answer scrolls only until its question reaches the top, so a long answer is read from its beginning.
+  let asked = null, following = false;
+  function grow() {
+    if (following && asked) log.scrollTop = Math.min(log.scrollHeight, asked.offsetTop - 6);
+    more();
+  }
+  const more = () => { $('#chat-down').hidden = log.scrollHeight - log.scrollTop - log.clientHeight < 24; };
+  log.onscroll = more;
+  log.onwheel = log.ontouchmove = log.onkeydown = log.onpointerdown = () => { following = false; };
+  $('#chat-down').onclick = () => { following = false; log.scrollBy({ top: log.clientHeight * .85, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+  function whole(on) { $('#chat-quote').setAttribute('aria-expanded', on); }
+  $('#chat-quote').onclick = e => { whole(e.currentTarget.getAttribute('aria-expanded') !== 'true'); grow(); };
+  function setting(on) {
+    box.classList.toggle('setting', on); $('#chat-set').hidden = !on; $('#chat-main').hidden = on;
+    $('#chat-back').hidden = !on; $('#chat-gear').hidden = on; $('#chat-title').hidden = !on;
+    if (!on) more();
+  }
+  $('#chat-gear').onclick = () => { setting(true); $('#chat-set').scrollTop = 0; $('#chat-back').focus(); };
+  $('#chat-back').onclick = () => { setting(false); $('#chat-gear').focus(); };
+  box.onkeydown = e => {
+    if (e.key !== 'Escape' || e.isComposing) return;
+    if (!$('#chat-set').hidden) { e.stopPropagation(); $('#chat-back').click(); }
+  };
   const visible = t => t.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trimStart();
   function messages() {
     const c = ctx, about = c ? `The reader is in "${c.title}"${c.author ? ` by ${c.author}` : ''}${c.chapter ? `, section "${c.chapter}"` : ''}.\n\nSelected sentence:\n"""${c.quote}"""\n\nSurrounding paragraph:\n"""${c.passage}"""` : 'No sentence is selected.';
@@ -92,8 +116,9 @@ export function initChat({ context, addNote, toast }) {
     if (!text || running) return;
     if (!choice && !await link()) return;
     const to = choice, job = running = new AbortController(), about = ctx;
-    history.push({ role: 'user', content: task ? prompt(task) : text }); bubble('me', text); input.value = ''; busy(true);
-    const out = bubble('ai', to.ready ? 'Thinking…' : 'Loading the model. The first answer can take a minute…'), p = out.firstChild; let full = '';
+    history.push({ role: 'user', content: task ? prompt(task) : text }); asked = bubble('me', text); following = true; input.value = ''; busy(true);
+    grow();
+    const out = bubble('ai', to.ready ? 'Thinking…' : 'Loading the model. The first answer can take a minute…'), p = out.firstChild; let full = ''; grow();
     try {
       const r = await fetch(to.base + '/chat/completions', { method: 'POST', signal: job.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: to.id, messages: messages(), stream: true }) });
       if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error?.message || e.error || `The AI server answered with error ${r.status}.`); }
@@ -106,9 +131,7 @@ export function initChat({ context, addNote, toast }) {
           const d = JSON.parse(l.slice(5)); to.ready = true; if (d.error) throw new Error(d.error.message || d.error);
           full += d.choices?.[0]?.delta?.content || '';
         }
-        const low = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-        if (visible(full)) p.textContent = visible(full);
-        if (low) log.scrollTop = log.scrollHeight;
+        if (visible(full)) { rich(p, visible(full)); grow(); }
         if (done) break;
       }
       if (!visible(full)) throw new Error('The AI sent an empty answer.');
@@ -117,11 +140,15 @@ export function initChat({ context, addNote, toast }) {
       else if (!visible(full)) p.textContent = 'Stopped.';
     }
     if (running === job) { running = null; busy(false); }
+    grow();
     const answer = visible(full).trim();
     if (!answer) { if (about === ctx && history.at(-1)?.role === 'user') history.pop(); return; }
     if (about !== ctx) return;
     history.push({ role: 'assistant', content: answer });
-    if (about) { const b = document.createElement('button'); b.textContent = 'Save as note'; b.onclick = async () => { await addNote(about.at, answer); b.textContent = 'Saved'; b.disabled = true; }; out.append(b); }
+    if (about) { const b = document.createElement('button'); b.textContent = 'Save as note'; b.onclick = async () => { if (await addNote(about.at, answer)) { b.textContent = 'Saved'; b.disabled = true; } }; 
+      const c = document.createElement('button'); c.textContent = 'Copy'; c.onclick = () => navigator.clipboard.writeText(answer).then(() => toast('Copied'), () => toast('Copying is blocked in this browser.'));
+      const row = document.createElement('div'); row.className = 'row'; row.append(b, c); out.append(row); grow();
+    }
   }
   function stop() { running?.abort(); running = null; busy(false); }
   function busy(on) { $('#chat-send').textContent = on ? 'Stop' : 'Ask'; $('#chips').inert = on; }
@@ -141,32 +168,17 @@ export function initChat({ context, addNote, toast }) {
   };
   $('#chat-form').onsubmit = e => { e.preventDefault(); running ? stop() : send(input.value.trim()); };
   input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!running) send(input.value.trim()); } };
-  $('#chat-close').onclick = () => { box.hidden = true; };
   $('#ai-url').value = conf.url; $('#bridge-url').value = bridge.url;
-  $('#ai-model').onchange = e => { choice = options[e.target.value]; conf.model = choice.id; conf.base = choice.base; keep(); name(); };
+  $('#ai-model').onchange = e => { choice = options[e.target.value]; conf.model = choice.id; conf.base = choice.base; keep(); name(); online(choice.server); };
   $('#ai-connect').onclick = async () => {
     conf.url = $('#ai-url').value.trim().replace(/\/+$/, ''); keep();
     const b = $('#bridge-url').value.trim().replace(/\/+$/, '');
     if (b && b !== bridge.url) { disconnect(); bridge.url = b; localStorage.quireBridge = b; }
     delete localStorage.quireBridgeOff; await linking; choice = null;
-    if (await link()) { $('#chat-set').open = false; toast('Local AI connected'); }
+    if (await link()) { setting(false); toast('Local AI connected'); }
   };
   $('#bridge-off').onclick = () => { disconnect(); localStorage.quireBridgeOff = '1'; choice = null; link(); };
 
-  // Drag by the title bar on wide screens; phones get a fixed sheet.
-  function fit(x = box.offsetLeft, y = box.offsetTop) {
-    if (innerWidth < 700) { box.style.left = box.style.top = ''; return; }
-    if (!box.style.left && x === box.offsetLeft) return;
-    box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, x)) + 'px';
-    box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, y)) + 'px';
-  }
-  $('#chat-bar').onpointerdown = e => {
-    if (e.target.closest('button') || innerWidth < 700) return;
-    const dx = e.clientX - box.offsetLeft, dy = e.clientY - box.offsetTop, b = e.currentTarget;
-    b.setPointerCapture(e.pointerId);
-    b.onpointermove = m => fit(m.clientX - dx, m.clientY - dy);
-    b.onpointerup = b.onpointercancel = () => b.onpointermove = null;
-  };
-  addEventListener('resize', () => fit());
-  return { open, reset, toggle: () => box.hidden ? open() : box.hidden = true };
+  addEventListener('resize', () => { if (seen()) more(); });
+  return { open, reset, link };
 }

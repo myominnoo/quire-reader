@@ -4,7 +4,8 @@
   python3 tools/quire_bridge.py            serve the app, notes sync, AI proxy and MCP (http://localhost:8321/mcp)
   python3 tools/quire_bridge.py --stdio    the same, speaking MCP over stdio for clients that launch it themselves
 
-It listens on this computer only. Highlights are kept in ~/.quire/bridge.sqlite3.
+It listens on this computer only. A copy of your notes for AI tools is kept in ~/.quire/bridge.sqlite3;
+the originals are the Markdown files in your book folder.
 """
 import argparse, http.client, json, mimetypes, re, sqlite3, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -51,22 +52,30 @@ class Store:
     def set(self, k, v):
         with self.tx() as c: c.execute('INSERT OR REPLACE INTO kv VALUES(?,?)', (k, v))
 
-    def put(self, notes):
+    # The reader's Markdown file is the original; this is a copy for AI tools. seq > 0 marks a change made here
+    # that the reader has not yet written to the file.
+    def put(self, n):
+        with self.tx() as c: c.execute('INSERT OR REPLACE INTO notes VALUES(?,?,1,?,?)', (n['id'], n['book'], n['updated'], json.dumps(n)))
+
+    def exchange(self, book, notes, taken):
         with self.tx() as c:
+            for id, updated in taken: c.execute('UPDATE notes SET seq=0 WHERE id=? AND updated<=?', (id, updated))
+            c.execute('DELETE FROM notes WHERE book=? AND seq=0', (book,))
+            pending = [json.loads(b) for b, in c.execute('SELECT body FROM notes WHERE book=?', (book,)).fetchall()]
+            for n in pending:
+                if n.get('deleted'): c.execute('DELETE FROM notes WHERE id=?', (n['id'],))
+            pending = [n for n in pending if not n.get('deleted')]
+            waiting = {n['id'] for n in pending}
             for raw in notes:
                 n = {k: raw[k] for k in FIELDS if raw.get(k) is not None}
-                if not isinstance(n.get('id'), str) or not isinstance(n.get('book'), str) or not isinstance(n.get('updated'), int): continue
-                old = c.execute('SELECT updated FROM notes WHERE id=?', (n['id'],)).fetchone()
-                if old and old[0] >= n['updated']: continue
-                seq = c.execute('SELECT COALESCE(MAX(seq),0)+1 FROM notes').fetchone()[0]
-                c.execute('INSERT OR REPLACE INTO notes VALUES(?,?,?,?,?)', (n['id'], n['book'], seq, n['updated'], json.dumps(n)))
+                if not isinstance(n.get('id'), str) or n['id'] in waiting: continue
+                n['book'] = book; n['updated'] = n['updated'] if isinstance(n.get('updated'), int) else 0
+                c.execute('INSERT OR REPLACE INTO notes VALUES(?,?,0,?,?)', (n['id'], book, n['updated'], json.dumps(n)))
+        return pending
 
-    def since(self, seq):
-        with self.tx() as c:
-            rows = c.execute('SELECT seq, body FROM notes WHERE seq>? ORDER BY seq', (seq,)).fetchall()
-        return (rows[-1][0] if rows else seq), [json.loads(b) for _, b in rows]
-
-    def notes(self): return [n for n in self.since(0)[1] if not n.get('deleted')]
+    def notes(self):
+        with self.tx() as c: rows = c.execute('SELECT body FROM notes').fetchall()
+        return [n for n in (json.loads(b) for b, in rows) if not n.get('deleted')]
 
     def books(self, add=()):
         with self.tx() as c:
@@ -104,13 +113,13 @@ def call(store, name, a):
         if not quote: raise ValueError('quote is required')
         if book not in {b['id'] for b in store.books()}: raise ValueError('Unknown book. Open it in Quire, or pass an id from list_books.')
         t = now(); n = {'id': uuid.uuid4().hex, 'book': book, 'quote': quote, 'note': str(a.get('note') or ''), 'color': color or 'sky', 'created': t, 'updated': t, 'by': 'ai'}
-        store.put([n]); return {**show(n), 'status': 'Saved. Quire places it in the text the next time the book is open.'}
+        store.put(n); return {**show(n), 'status': 'Quire writes it to the notes file the next time the book is open.'}
     if name == 'edit_note':
         n = next((n for n in store.notes() if n['id'] == a.get('id')), None)
         if not n: raise ValueError('No highlight has that id.')
         if 'note' in a: n['note'] = str(a['note'])
         if color: n['color'] = color
-        n['updated'] = max(now(), n['updated'] + 1); store.put([n]); return show(n)
+        n['updated'] = max(now(), n['updated'] + 1); store.put(n); return show(n)
     raise ValueError(f'Unknown tool: {name}')
 
 def mcp(store, m):
@@ -199,10 +208,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(r) if r else self.head(202, 'application/json', 0)
             if body is None: return self.static(path)
             data = json.loads(body)
-            if path == '/api/sync':
-                self.store.books(data.get('books') or []); self.store.put(data.get('notes') or [])
-                seq, notes = self.store.since(int(data.get('since') or 0))
-                return self.json({'seq': seq, 'notes': notes})
+            if path == '/api/notes':
+                self.store.books(data.get('books') or [])
+                return self.json({'pending': self.store.exchange(data['book'], data['notes'], data.get('taken') or []) if data.get('book') else []})
             if path == '/api/page': self.store.set('page', json.dumps(data)); return self.json({})
             self.json({'error': 'Not found'}, 404)
         except (ValueError, KeyError, TypeError, AttributeError) as e: self.json({'error': f'Bad request: {e}'}, 400)

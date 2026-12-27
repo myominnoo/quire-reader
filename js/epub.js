@@ -78,7 +78,6 @@ export class Epub {
     b.title = meta('title')[0] || 'Untitled';
     b.author = meta('creator').join(', ');
     b.lang = meta('language')[0] || '';
-    if (metaOnly) return b;
     b.types = new Map();
     const items = new Map();
     for (const it of byName(opf, 'item')) {
@@ -86,16 +85,20 @@ export class Epub {
       items.set(it.getAttribute('id'), x);
       b.types.set(x.path, x.type);
     }
-    b.spine = byName(opf, 'itemref').map(r => items.get(r.getAttribute('idref'))).filter(x => x && b.zip.files.has(x.path))
-      .map(x => ({ path: x.path, size: Math.max(1, b.zip.files.get(x.path).size) }));
-    if (!b.spine.length) throw new Error('This EPUB has no readable chapters.');
-    b.total = b.spine.reduce((s, x) => s + x.size, 0);
     const all = [...items.values()];
     const coverId = byName(opf, 'meta').find(m => m.getAttribute('name') === 'cover')?.getAttribute('content');
     const cover = all.find(x => x.props.includes('cover-image')) || items.get(coverId);
     b.coverItem = cover?.type.startsWith('image/') ? cover : null;
+    if (metaOnly) return b;
+    const spine = byName(opf, 'spine')[0];
+    b.spineStep = spine ? '/' + 2 * ([...spine.parentElement.children].indexOf(spine) + 1) : '/6';
+    b.spine = byName(opf, 'itemref').map((r, n) => ({ ...items.get(r.getAttribute('idref')), n })).filter(x => x.path && b.zip.files.has(x.path))
+      .map(x => ({ path: x.path, n: x.n, size: Math.max(1, b.zip.files.get(x.path).size) }));
+    if (!b.spine.length) throw new Error('This EPUB has no readable chapters.');
+    b.total = b.spine.reduce((s, x) => s + x.size, 0);
     const nav = all.find(x => x.props.includes('nav'));
     const ncx = items.get(byName(opf, 'spine')[0]?.getAttribute('toc')) || all.find(x => x.type === 'application/x-dtbncx+xml');
+    b.navPath = nav?.path; b.ncxPath = ncx?.path;
     b.toc = (nav && await b.readNav(nav.path)) || [];
     if (!b.toc.length && ncx) b.toc = await b.readNcx(ncx.path);
     if (!b.toc.length) b.toc = b.spine.map((_, i) => ({ label: `Section ${i + 1}`, index: i, hash: '', depth: 0 }));
@@ -107,12 +110,12 @@ export class Epub {
     const r = href ? resolve(href, base) : { path: '', hash: '' };
     return { label: label.replace(/\s+/g, ' ').trim() || 'Untitled', index: this.indexOf(r.path), hash: r.hash, depth };
   }
-  async readNav(path) {
+  async readNav(path, type = 'toc') {
     const text = await this.zip.text(path);
     if (!text) return [];
     const navs = byName(parseDoc(text), 'nav');
-    const isToc = n => [...n.attributes].some(a => /(^|:)type$/.test(a.name) && /\btoc\b/.test(a.value));
-    const nav = navs.find(isToc) || navs[0], out = [];
+    const isToc = n => [...n.attributes].some(a => /(^|:)type$/.test(a.name) && a.value.split(/\s+/).includes(type));
+    const nav = navs.find(isToc) || (type === 'toc' ? navs[0] : null), out = [];
     const kids = (n, name) => [...n.children].filter(c => c.localName === name);
     const walk = (ol, depth) => kids(ol, 'li').forEach(li => {
       const a = kids(li, 'a')[0] || kids(li, 'span')[0];
@@ -122,19 +125,25 @@ export class Epub {
     if (nav) kids(nav, 'ol').forEach(o => walk(o, 0));
     return out;
   }
-  async readNcx(path) {
+  async readNcx(path, list = 'navMap', item = 'navPoint') {
     const text = await this.zip.text(path);
     if (!text) return [];
     const out = [];
-    const walk = (n, depth) => [...n.children].filter(c => c.localName === 'navPoint').forEach(p => {
+    const walk = (n, depth) => [...n.children].filter(c => c.localName === item).forEach(p => {
       const kid = name => [...p.children].find(c => c.localName === name);
       out.push(this.entry(kid('navLabel')?.textContent || '', kid('content')?.getAttribute('src'), path, depth));
       walk(p, depth + 1);
     });
-    const map = byName(parseXML(text), 'navMap')[0];
+    const map = byName(parseXML(text), list)[0];
     if (map) walk(map, 0);
     return out;
   }
+  // The publisher's print page numbers, when the book lists them.
+  async pageList() {
+    const nav = this.navPath ? await this.readNav(this.navPath, 'page-list') : [];
+    return nav.length || !this.ncxPath ? nav : this.readNcx(this.ncxPath, 'pageList', 'pageTarget');
+  }
+  async source(i) { const doc = parseDoc(await this.zip.text(this.spine[i].path)); return { doc, body: bodyOf(doc) }; }
   async url(path) {
     if (!this.urls.has(path)) this.urls.set(path, this.zip.blob(path, this.types.get(path) || '').then(b => b ? URL.createObjectURL(b) : ''));
     return this.urls.get(path);

@@ -182,7 +182,8 @@ export class Reader extends EventTarget {
     return { x: f.left + (Math.min(...rs.map(r => r.left)) + Math.max(...rs.map(r => r.right))) / 2, top: f.top + top, bottom: f.top + bottom };
   }
   layout() {
-    const s = this.settings, W = this.stage.clientWidth, H = this.stage.clientHeight;
+    const s = this.settings, box = getComputedStyle(this.stage), pad = (...k) => k.reduce((n, p) => n + parseFloat(box['padding' + p]), 0);
+    const W = this.stage.clientWidth - pad('Left', 'Right'), H = this.stage.clientHeight - pad('Top', 'Bottom');
     const cols = s.view === 'double' && W >= 700 ? 2 : 1, gap = W < 600 ? 44 : 72;
     const colW = Math.floor(Math.min(cols === 2 ? 560 : 680, W / cols - gap)), h = Math.max(120, H - (W < 600 ? 28 : 56));
     this.step = cols * (colW + gap);

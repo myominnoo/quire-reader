@@ -9,10 +9,14 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/epub.js`: unzips and parses EPUB 2 and 3
 - `js/reader.js`: pagination, navigation, reading position
 - `js/store.js`: IndexedDB storage
-- `js/app.js`: interface
+- `js/app.js`: reading screen and settings
+- `js/library.js`: library screen, covers, search, notes from every book
 - `js/folder.js`: folder scanning
 - `js/annotate.js`: highlights and notes
-- `js/chat.js`: Ask AI chat
+- `js/chat.js`: Ask AI panel
+- `js/notefile.js`: reads and writes the notes files
+- `js/export.js`: the Markdown format, with page and CFI
+- `js/text.js`: light formatting for AI answers and notes
 - `js/bridge.js`: link to the local bridge
 - `sw.js`: offline cache; bump `CACHE` if you rename or remove files
 - `tools/build_assets.py`: regenerates the PNG icons and bundled guide
@@ -21,13 +25,19 @@ Not supported: DRM-protected books, and exact fixed-layout pages (comics, pictur
 
 ## Notes and prompts
 
-On a wide window, notes appear beside the page, level with their highlights; long ones open with **Show more**. On a narrow one, a marker at the edge opens the note. Turn both off under **Aa**.
+The button at the top right opens a side panel with **Notes** and **Ask AI**. It sits beside the page on a wide window and over it on a narrow one. Notes on the current page come first, then the rest of the book. A small marker at the page's edge also opens a note; turn markers off under **Aa**. **Notes** in the library lists the notes of every book on your shelf, and the search box searches them.
 
-In the chat, **Prompts** holds the general system prompt and one for each button. Changes are kept in this browser.
+Highlights and notes are saved as Markdown files in the folder you choose, one per book, named after the EPUB: `Emma.epub` gets `Emma.md` beside it. Books added from elsewhere get their file at the top of that folder. The first highlight asks for a folder if there is none. Nothing is saved in the browser, and the EPUB is never changed.
+
+Each entry has the quotation, your note, chapter, page, percentage and EPUB CFI. Pages are the publisher's print numbers when the EPUB has them, otherwise an estimate of 1,800 characters per page. You can edit the notes in any text editor; leave the `<!-- quire` lines alone, and put your own text below the last line. If a file with that name already exists and is not Quire's, Quire uses `Emma (Quire notes).md`. A file it cannot read is left unchanged.
+
+Saving needs Chrome or Edge on a computer; Safari, Firefox and phones cannot write to a folder. While the bridge is connected it keeps a copy of the notes in `~/.quire/bridge.sqlite3` for AI tools.
+
+In Ask AI, the settings button opens the model, prompts and connection. **Prompts** holds the general system prompt and one for each button. Changes are kept in this browser.
 
 ## Folders
 
-**Choose folder** lists every EPUB in a folder and its subfolders. Chrome and Edge remember the folder between visits; other browsers ask for it again before opening a book that is not yet on the shelf.
+**Choose folder** in the sidebar shows every EPUB in a folder and its subfolders, with covers, beside the books you added yourself. Opening one keeps a copy in the browser. After adding files to the folder, use **Rescan**. Chrome and Edge remember the folder between visits; other browsers ask for it again before opening a book that is not yet on the shelf.
 
 ## Local AI
 
@@ -35,7 +45,7 @@ In the chat, **Prompts** holds the general system prompt and one for each button
 
 1. Start your AI server, with a model installed.
 2. Run `python3 tools/quire_bridge.py`. A llama.cpp server is found on any port. For another OpenAI-compatible server, add `--ai http://127.0.0.1:PORT/v1`.
-3. In Quire, open a book and tap the chat icon. It connects by itself, and keeps looking while the chat is open. **Connection** lists the models of every server found. Until you choose one, Quire uses a model that is already loaded, or else the smallest whose size the server reports.
+3. In Quire, open a book, then the side panel, then **Ask AI**. It connects by itself, and keeps looking while the panel is open. Its settings list the models of every server found. Until you choose one, Quire uses a model that is already loaded, or else the smallest whose size the server reports.
 
 Without the bridge, Quire tries the usual ports from the browser: 9931 (Llama app), 8080 (llama.cpp), 11434 (Ollama) and 1234 (LM Studio). This depends on the server and browser allowing it.
 
