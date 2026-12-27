@@ -5,6 +5,7 @@ import { noteFiles } from './notefile.js';
 import { markdown } from './export.js';
 import { rich } from './text.js';
 import { flip } from './motion.js';
+import { ask as decide } from './dialog.js';
 const $ = s => document.querySelector(s);
 
 export function initNotes({ reader, current, ask, jump, toast, sync, picked, markers, reveal, folder }) {
@@ -71,7 +72,7 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
       return true;
     } catch (e) {
       console.error(e);
-      toast(e.name === 'NotFoundError' ? 'The notes folder has moved or was deleted. Choose it again from the shelf.' : e.name === 'NotAllowedError' ? 'Quire no longer has permission to save in that folder.' : `Not saved. ${e.message}`);
+      toast(e.name === 'NotFoundError' ? 'The notes folder has moved or was deleted. Choose it again in the library.' : e.name === 'NotAllowedError' ? 'Quire no longer has permission to save in that folder.' : `Not saved. ${e.message}`);
       return false;
     }
   }
@@ -128,7 +129,12 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
   $('#mark-note').onclick = () => { edit($('#note-form').hidden); place(); };
   $('#mark-ask').onclick = () => { const a = active; close(); ask(a); };
   $('#mark-copy').onclick = () => navigator.clipboard.writeText(active.quote).then(() => toast('Copied'), () => toast('Copying is blocked in this browser.'));
-  $('#mark-del').onclick = async () => { if (!active.note || confirm('Delete this highlight and its note?')) { if (await save({ deleted: true })) close(); } };
+  $('#mark-del').onclick = async () => {
+    const { id, note } = active;
+    if (note && !await decide({ title: 'Delete this highlight?', text: 'Its note is deleted too, here and in your notes file.', yes: 'Delete', icon: 'trash-2' })) return;
+    // The notes may have been read again while the question was open.
+    if (active?.id === id && await save({ deleted: true })) close();
+  };
   $('#note-form').onsubmit = async e => { e.preventDefault(); if (await save({ note: box.value.trim() })) close(); };
 
   /* The Notes panel: this page first, then the rest of the book. */

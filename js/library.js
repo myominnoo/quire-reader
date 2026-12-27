@@ -2,6 +2,7 @@
 import * as store from './store.js';
 import { rich } from './text.js';
 import { flip } from './motion.js';
+import { ask } from './dialog.js';
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text || '' });
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
@@ -91,7 +92,7 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast }) {
     if (b.file?.error && !b.rec) { open.disabled = true; li.append(el('p', 'error', b.file.error)); }
     open.onclick = () => { clicked = open.firstChild; return b.rec ? openId(b.rec.id) : folder.open(b.file).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); }); };
     if (b.rec) {
-      const del = el('button', 'del g'); del.innerHTML = '<svg><use href="#i-trash-2"/></svg>'; del.title = 'Remove from shelf'; del.setAttribute('aria-label', `Remove ${b.title} from the shelf`);
+      const del = el('button', 'del g'); del.innerHTML = '<svg><use href="#i-trash-2"/></svg>'; del.title = 'Remove from library'; del.setAttribute('aria-label', `Remove ${b.title} from the library`);
       del.onclick = () => remove(b); li.append(del);
     }
     return li;
@@ -99,7 +100,7 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast }) {
   async function remove(b) {
     const old = await store.notes(b.rec.id);
     const kept = old.some(n => !n.deleted) ? 'Its notes have not been moved to a folder yet and will be deleted.' : 'Its notes file, if it has one, stays in your folder.';
-    if (!confirm(`Remove your copy of “${b.title}” and your place in it? ${b.file ? 'The EPUB in your folder is not touched. ' : ''}${kept}`)) return;
+    if (!await ask({ title: `Remove “${b.title}”?`, text: `This removes Quire’s copy and your place in the book. ${b.file ? 'The EPUB in your folder is not touched. ' : ''}${kept}`, yes: 'Remove', icon: 'trash-2' })) return;
     await store.dropNotes(old.map(n => n.id)); await store.remove(b.rec.id); refresh();
   }
 

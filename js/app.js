@@ -67,7 +67,7 @@ function panel(id) {
   if (id === '#contents') $('#toc [aria-current]')?.scrollIntoView({ block: 'center' });
 }
 $('#b-toc').onclick = () => panel('#contents'); $('#b-type').onclick = () => panel('#type');
-$('[data-close]').onclick = () => panel();
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => panel());
 $('#stage').addEventListener('click', () => panel());
 // The space around the page turns pages too.
 $('#reader').onclick = e => {
@@ -173,7 +173,8 @@ const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() 
 $('#full').onclick = fullscreen;
 document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; root.classList.toggle('is-full', on); $('#full').title = on ? 'Leave full screen' : 'Full screen'; $('#full').setAttribute('aria-label', $('#full').title); });
 function keys(e) {
-  if (!book || e.metaKey || e.ctrlKey || e.altKey || /^(input|textarea|select)$/.test(e.target.localName)) return;
+  if (!book || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+  if (/^(input|textarea|select|option)$/.test(e.target.localName) && !(e.key === 'Escape' && e.target.type === 'range')) return;
   const onButton = e.target.closest?.('button');
   const act = { ArrowRight: () => reader.turn(1), PageDown: () => reader.turn(1), ArrowLeft: () => reader.turn(-1), PageUp: () => reader.turn(-1),
     ' ': onButton ? null : () => reader.turn(e.shiftKey ? -1 : 1), '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1),

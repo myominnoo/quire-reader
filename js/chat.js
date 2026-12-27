@@ -1,6 +1,7 @@
 // The Ask AI panel. It talks to a local, OpenAI-compatible AI (Llama, Ollama, LM Studio), directly or through the Quire bridge.
 import { bridge, connect, disconnect } from './bridge.js';
 import { rich } from './text.js';
+import { ask } from './dialog.js';
 const $ = s => document.querySelector(s);
 // Usual ports, tried when the bridge is not there to say what is running. 8080 is llama.cpp's own default.
 const SERVERS = { 9931: 'Llama', 8080: '', 11434: 'Ollama', 1234: 'LM Studio' };
@@ -55,7 +56,7 @@ export function initChat({ context, addNote, toast, show, online }) {
     clearTimeout(timer);
     if (!choice && !quiet) say('Looking for a local AI…');
     if (!bridge.on && !localStorage.quireBridgeOff) await connect();
-    $('#bridge-state').textContent = bridge.on ? `Bridge connected at ${bridge.url}. AI tools can read and add notes.` : 'Bridge not running. Notes stay in this browser.';
+    $('#bridge-state').textContent = bridge.on ? `Bridge connected at ${bridge.url}. AI tools can read and add notes.` : 'Bridge not running. AI tools can’t read or add notes.';
     $('#bridge-off').hidden = !bridge.on;
     const up = (await Promise.allSettled((await addresses()).map(models))).filter(r => r.status === 'fulfilled').map(r => r.value);
     const all = up.flatMap(s => s.list), pick = $('#ai-model');
@@ -163,8 +164,9 @@ export function initChat({ context, addNote, toast, show, online }) {
     t.onblur = () => { if (!t.value.trim()) t.value = PROMPTS[k]; };
     l.append(k, t); $('#prompt-list').append(l);
   }
-  $('#prompt-reset').onclick = () => {
-    if (!Object.keys(own).length || !confirm('Replace your prompts with the originals?')) return;
+  $('#prompt-reset').onclick = async () => {
+    if (!Object.keys(own).length) return toast('Your prompts are already the originals.');
+    if (!await ask({ title: 'Restore the original prompts?', text: 'The prompts you changed will be replaced.', yes: 'Restore', icon: 'undo-2' })) return;
     for (const k in own) delete own[k]; delete localStorage.quirePrompts;
     document.querySelectorAll('[data-prompt]').forEach(t => t.value = PROMPTS[t.dataset.prompt]);
   };

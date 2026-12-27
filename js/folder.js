@@ -1,6 +1,7 @@
 // Finds every EPUB under a folder the reader picks. Books are read in place and only copied to the shelf when opened.
 import { Epub } from './epub.js';
 import * as store from './store.js';
+import { ask } from './dialog.js';
 const $ = s => document.querySelector(s);
 
 export function initFolder({ addFiles, toast, changed, listed }) {
@@ -61,7 +62,7 @@ export function initFolder({ addFiles, toast, changed, listed }) {
   function draw() {
     const n = folder?.files.length;
     status(!folder ? 'Choose the folder where you keep your EPUBs. Your notes are saved there too.' : `${n} EPUB${n === 1 ? '' : 's'}`);
-    $('#rescan').hidden = $('#forget').hidden = !folder; $('#pick-dir').textContent = folder ? 'Change' : 'Choose folder';
+    $('#rescan').hidden = $('#forget').hidden = !folder; $('#pick-dir span').textContent = folder ? 'Change' : 'Choose folder'; $('#pick-dir use').setAttribute('href', folder ? '#i-folder-pen' : '#i-folder-open');
     listed();
   }
   async function open(f) {
@@ -89,7 +90,10 @@ export function initFolder({ addFiles, toast, changed, listed }) {
   };
   document.querySelectorAll('[data-dir]').forEach(b => b.onclick = pick);
   $('#rescan').onclick = async () => { if (!folder?.handle) return pick(); if (await allowed()) run(folder.name, folder.handle, walk(folder.handle)); };
-  $('#forget').onclick = async () => { scan++; working = false; folder = null; live.clear(); await store.setKv('folder'); draw(); changed(); };
+  $('#forget').onclick = async () => {
+    if (!await ask({ title: `Forget “${folder.name}”?`, text: 'Its books leave your library, except the ones you have opened. Nothing in the folder is changed, including your notes.', yes: 'Forget', icon: 'folder-x' })) return;
+    scan++; working = false; folder = null; live.clear(); await store.setKv('folder'); draw(); changed();
+  };
   const loaded = store.kv('folder').then(f => { folder = f || null; draw(); }).catch(console.error);
 
   /* Where notes are saved */
@@ -105,13 +109,10 @@ export function initFolder({ addFiles, toast, changed, listed }) {
     const now = await access();
     if (now === 'granted') return true;
     if (now === 'prompt') { await allowed(); if (await access() === 'granted') return true; toast(`Notes were not saved. Quire needs permission to change files in “${folder.name}”.`); return false; }
-    const box = $('#ask-folder'), can = now === 'none';
-    $('#ask-can').hidden = !can; $('#ask-cannot').hidden = can; $('#ask-pick').hidden = !can;
-    box.returnValue = ''; box.showModal();
-    return new Promise(done => {
-      $('#ask-pick').onclick = async () => { if (await pick()) box.close('yes'); };
-      box.onclose = async () => done(box.returnValue === 'yes' && await access() === 'granted');
-    });
+    const title = 'Where should your notes go?';
+    if (now === 'unsupported') { await ask({ title, text: 'This browser can’t save files into a folder, so this note was not saved. Open Quire in Chrome or Edge on a computer to keep notes.', no: 'OK' }); return false; }
+    return await ask({ title, text: 'Quire saves highlights and notes as Markdown files in a folder you choose, named after each book. Pick the folder where you keep your EPUBs and each file goes beside its book.',
+      yes: 'Choose folder', no: 'Not now', icon: 'folder-open', act: async () => !!await pick() }) && await access() === 'granted';
   }
   const clean = t => t.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 120) || 'Book';
   // The EPUB's own path in the folder, or its file name at the top level when it came from elsewhere.

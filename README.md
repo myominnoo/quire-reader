@@ -17,6 +17,7 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/notefile.js`: reads and writes the notes files
 - `js/export.js`: the Markdown format, with page and CFI
 - `js/motion.js`: shared animation, skipped when Reduce Motion is on
+- `js/dialog.js`: the one dialog used for every question
 - `js/text.js`: light formatting for AI answers and notes
 - `js/bridge.js`: link to the local bridge
 - `sw.js`: offline cache; bump `CACHE` if you rename or remove files
