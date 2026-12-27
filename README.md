@@ -19,6 +19,12 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 
 Not supported: DRM-protected books, and exact fixed-layout pages (comics, picture books), which are reflowed as text.
 
+## Notes and prompts
+
+On a wide window, notes appear beside the page, level with their highlights; long ones open with **Show more**. On a narrow one, a marker at the edge opens the note. Turn both off under **Aa**.
+
+In the chat, **Prompts** holds the general system prompt and one for each button. Changes are kept in this browser.
+
 ## Folders
 
 **Choose folder** lists every EPUB in a folder and its subfolders. Chrome and Edge remember the folder between visits; other browsers ask for it again before opening a book that is not yet on the shelf.

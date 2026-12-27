@@ -58,6 +58,7 @@
     <button id="b-chat" aria-label="Ask AI" title="Ask AI"><svg><use href="#i-ask"/></svg></button>
   </header>
   <div id="stage"><div id="wait" role="status" hidden>Opening…</div></div>
+  <aside id="margin" aria-label="Notes on this page"></aside>
   <aside id="contents" aria-label="Contents" inert>
     <div class="head"><div role="group" aria-label="Show"><button data-tab="toc" aria-pressed="true">Contents</button><button data-tab="notes" aria-pressed="false">Notes</button></div><button data-close aria-label="Close contents"><svg><use href="#i-close"/></svg></button></div>
     <ol id="toc"></ol>
@@ -71,6 +72,8 @@
       <button value="light">Day</button><button value="sepia">Sepia</button><button value="dark">Night</button></div></fieldset>
     <fieldset id="viewset"><legend>Pages</legend><div class="seg" data-set="view">
       <button value="single">One</button><button value="double">Two</button></div></fieldset>
+    <fieldset><legend>Notes</legend><div class="seg" data-set="margin">
+      <button value="on">Beside the page</button><button value="off">Hidden</button></div></fieldset>
     <fieldset><legend>Typeface</legend><div class="faces" data-set="font"></div></fieldset>
     <label>Size <output id="size-out"></output><input id="size" type="range" min="12" max="36" step="1"></label>
     <label>Line height <output id="leading-out"></output><input id="leading" type="range" min="1.1" max="2.4" step="0.1"></label>
@@ -95,6 +98,7 @@
 <div id="mark" role="group" aria-label="Sentence tools" hidden>
   <div class="row"><span id="colors"></span><button id="mark-note">Note</button><button id="mark-ask">Ask AI</button><button id="mark-copy">Copy</button>
     <button id="mark-del" aria-label="Delete highlight" title="Delete highlight"><svg><use href="#i-bin"/></svg></button></div>
+  <div id="note-view" tabindex="0" role="note" hidden></div>
   <form id="note-form" hidden><textarea id="note-text" rows="3" aria-label="Note" placeholder="Write a note"></textarea><button class="solid">Save note</button></form>
 </div>
 <aside id="chat" aria-label="Ask AI" hidden>
@@ -103,7 +107,12 @@
   <div id="chat-log" aria-live="polite"></div>
   <div id="chips"></div>
   <form id="chat-form"><textarea id="chat-text" rows="1" aria-label="Your question" placeholder="Ask about this passage"></textarea><button id="chat-send" class="solid">Ask</button></form>
-  <details id="chat-set"><summary>Connection</summary>
+  <details id="prompt-set" name="chat"><summary>Prompts</summary>
+    <p>The general prompt is the system prompt for every question. Each of the others is what its button asks. The sentence and its paragraph are always sent. Clear a box to use the original.</p>
+    <div id="prompt-list"></div>
+    <button id="prompt-reset" type="button" class="quiet">Restore originals</button>
+  </details>
+  <details id="chat-set" name="chat"><summary>Connection</summary>
     <label>Model <select id="ai-model" disabled></select></label>
     <label>AI address <input id="ai-url" type="url" placeholder="Find automatically"></label>
     <label>Bridge address <input id="bridge-url" type="url"></label>

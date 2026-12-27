@@ -31,8 +31,8 @@ CH = [
 <p>On a wide window you can lay out two pages side by side. Choose <em>As published</em> under Typeface if you would rather see the fonts the book came with.</p>
 <h2 id="place">Keeping your place</h2><p>Quire remembers the first word on your page instead of a page number. When you change the size or rotate your phone, the pages are counted again and you stay with the same sentence.</p>'''),
  ('Marking and asking', '''<p>Tap the pen at the top, then tap any sentence. Pick a colour to highlight it, write a note, or choose <em>Ask AI</em>. You can also select a few words without the pen.</p>
-<p>Every highlight is listed under Notes, beside the contents, and can be exported as a Markdown file.</p>
-<p>Ask AI talks to a model running on your own computer, such as Llama, Ollama or LM Studio. Quire looks for one when you open the chat. The project’s README explains the setup.</p>'''),
+<p>Every highlight is listed under Notes, beside the contents, and can be exported as a Markdown file. On a wide window your notes also sit beside the page; choose <em>Show more</em> to read a long one. On a phone, tap the small marker at the edge. You can hide them under <em>Aa</em>.</p>
+<p>Ask AI talks to a model running on your own computer, such as Llama, Ollama or LM Studio. Quire looks for one when you open the chat. Under <em>Prompts</em> you can change what Explain, Simplify and the other buttons ask for. The project’s README explains the setup.</p>'''),
  ('Your shelf', '''<p>Choose a folder to list every EPUB inside it, including subfolders. Open copies a book to your shelf.</p>
 <p>Books you add are stored by your browser on this device. They are never uploaded. Clearing the browser’s site data removes them, so keep your original files somewhere safe.</p>
 <p>Once Quire has loaded for the first time it works without a connection. Install it from the browser menu to give it its own window and icon.</p>

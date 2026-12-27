@@ -3,12 +3,65 @@ import * as store from './store.js';
 import { COLORS } from './reader.js';
 const $ = s => document.querySelector(s);
 
-export function initNotes({ reader, current, ask, jump, toast, sync, picked }) {
+export function initNotes({ reader, current, ask, jump, toast, sync, picked, layout }) {
   let notes = [], active = null; // active: a stored note, or a fresh { i, s, e, quote }
   const bar = $('#mark'), box = $('#note-text');
   const live = () => notes.filter(n => !n.deleted);
   const placed = () => live().filter(n => n.i != null);
-  const paint = () => reader.setMarks(placed(), active);
+  const paint = () => { reader.setMarks(placed(), active); margin(); };
+
+  /* Notes beside the page: cards level with their highlights when there is room, small markers when there is not. */
+  const rail = $('#margin'), shell = $('#reader');
+  let wide = false, expanded = null, cards = [];
+  function room(list = live()) {
+    const { on, double } = layout();
+    wide = on && innerWidth >= (double ? 1100 : 960) && list.some(n => n.note && !n.deleted);
+    shell.classList.toggle('railed', wide); shell.style.setProperty('--half', double ? '632px' : '376px');
+    return on;
+  }
+  const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+  function margin() {
+    const on = room(), here = !on || !reader.flow ? [] : placed().filter(n => n.note && n.i === reader.index)
+      .map(n => ({ n, at: reader.spot(n.s, n.e) })).filter(x => x.at).sort((a, b) => a.at.top - b.at.top);
+    const y0 = rail.getBoundingClientRect().top;
+    cards = here.map(({ n, at }) => ({ n, want: at.top - y0, box: wide ? card(n) : dot(n) }));
+    rail.replaceChildren(...cards.map(c => c.box));
+    for (const c of cards) if (wide) { const p = c.box.querySelector('p'); c.box.classList.remove('full'); c.box.querySelector('.more').hidden = p.scrollHeight <= p.clientHeight + 1; c.box.classList.toggle('full', c.n.id === expanded); }
+    stack();
+  }
+  function dot(n) {
+    const b = el('button', 'dot', ''); b.dataset.tone = n.color; b.title = 'Read note';
+    b.setAttribute('aria-label', `Read note: ${n.note.slice(0, 60)}`); b.onclick = () => open(n); return b;
+  }
+  function card(n) {
+    const box = el('article', 'card', ''), p = el('p', '', n.note), row = el('div', 'row', ''), more = el('button', 'more', ''), change = el('button', '', 'Edit');
+    box.dataset.tone = n.color; box.dataset.id = n.id;
+    const show = on => { box.classList.toggle('full', on); more.textContent = on ? 'Show less' : 'Show more'; more.setAttribute('aria-expanded', on); if (!on) p.scrollTop = 0; };
+    show(n.id === expanded);
+    more.onclick = () => {
+      const on = expanded !== n.id; expanded = on ? n.id : null;
+      for (const c of cards) if (c.n.id !== n.id) c.box.close();
+      show(on); stack();
+    };
+    box.close = () => show(false);
+    change.onclick = () => { open(n); edit(true); };
+    // Pointing at a card shows which passage it belongs to.
+    const point = on => { if (!active) reader.setMarks(placed(), on ? n : null); };
+    box.onpointerenter = () => point(true); box.onpointerleave = () => point(false);
+    row.append(more, change); box.append(p); if (n.by === 'ai') box.append(el('span', 'by', 'Added by an AI tool')); box.append(row);
+    return box;
+  }
+  // Keeps cards in order without overlap, as near their passages as the height allows.
+  function stack() {
+    const gap = wide ? 10 : 2, H = rail.clientHeight; let y = 0;
+    for (const c of cards) { c.h = c.box.offsetHeight; c.y = Math.max(y, c.want); y = c.y + c.h + gap; }
+    let end = H - 4;
+    for (const c of cards.toReversed()) { c.y = Math.min(c.y, end - c.h); end = c.y - gap; }
+    y = 0;
+    for (const c of cards) { c.y = Math.max(y, c.y); y = c.y + c.h + gap; c.box.style.top = c.y + 'px'; }
+  }
+  rail.onclick = e => { if (e.target === rail) reader.tap(reader.stage.clientWidth); };
+  addEventListener('resize', () => { if (current().book) margin(); });
 
   async function load() {
     const { id, book } = current();
@@ -44,10 +97,11 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked }) {
     bar.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', active?.color === b.dataset.color));
     $('#mark-del').hidden = !active?.id;
     $('#mark-note').textContent = active?.note ? 'Edit note' : 'Note';
+    $('#note-view').textContent = active?.note || '';
   }
   function open(a) {
-    active = a; box.value = a.note || ''; edit(!!a.note, false); bar.hidden = false;
-    state(); paint(); place(); picked(a);
+    active = a; box.value = a.note || ''; if (a.note) expanded = a.id;
+    bar.hidden = false; state(); paint(); edit(false); $('#note-view').scrollTop = 0; place(); picked(a);
   }
   function place() {
     const at = active && active.i === reader.index && reader.spot(active.s, active.e);
@@ -56,7 +110,7 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked }) {
     bar.style.left = Math.max(12, Math.min(innerWidth - w - 12, at.x - w / 2)) + 'px';
     bar.style.top = Math.max(56, Math.min(innerHeight - h - 90, top >= 56 ? top : at.bottom + 10)) + 'px';
   }
-  function edit(on, focus = true) { $('#note-form').hidden = !on; bar.classList.toggle('editing', on); if (on && focus) { place(); box.focus(); } }
+  function edit(on, focus = true) { $('#note-form').hidden = !on; $('#note-view').hidden = on || wide || !active?.note; bar.classList.toggle('editing', on); if (on && focus) { place(); box.focus(); } }
   function close() {
     if (bar.hidden && !active) return false;
     if (bar.contains(document.activeElement)) document.activeElement.blur();
@@ -103,7 +157,7 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked }) {
     last = at; paint(); if (active) place();
   });
   return {
-    load, close,
+    load, close, room,
     addNote: (a, note) => { const old = live().find(n => a.id ? n.id === a.id : n.i === a.i && n.s === a.s && n.e === a.e); active = old || a; return save({ note: [old?.note, note].filter(Boolean).join('\n\n') }).then(close); },
   };
 }

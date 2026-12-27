@@ -15,7 +15,7 @@ const FACES = {
   sans: ['Sans', 'system-ui,sans-serif'],
   verdana: ['Verdana', 'Verdana,Geneva,sans-serif'],
 };
-const settings = { theme: matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light', view: 'single', font: 'serif', size: 19, leading: 1.6 };
+const settings = { theme: matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light', view: 'single', font: 'serif', size: 19, leading: 1.6, margin: 'on' };
 try { Object.assign(settings, JSON.parse(localStorage.quire || '{}')); } catch {}
 const full = () => ({ ...settings, stack: (FACES[settings.font] || FACES.serif)[1] });
 
@@ -82,7 +82,8 @@ async function openBook(id) {
       btn.onclick = () => { panel(); jump(() => reader.show(t.index, { hash: t.hash })); };
       li.append(btn); return li;
     }));
-    showSettings();
+    showSettings(); notes.room(await store.notes(id));
+    if (job !== opening) return;
     await reader.open(b, full(), rec.pos);
     if (job !== opening) return;
     await notes.load();
@@ -143,7 +144,7 @@ addEventListener('hashchange', route);
 let chosen = null, pt;
 const chapterName = () => $('#chapter').textContent;
 const notes = initNotes({
-  reader, toast, jump, sync: () => sync(), current: () => ({ id: bookId, book }), ask: a => { panel(); chat.open(a); },
+  reader, toast, jump, sync: () => sync(), layout: () => ({ on: settings.margin === 'on', double: settings.view === 'double' }), current: () => ({ id: bookId, book }), ask: a => { panel(); chat.open(a); },
   picked: a => { chosen = a; if (a) { panel(); $('#toast').hidden = true; } share(); },
 });
 const chat = initChat({
