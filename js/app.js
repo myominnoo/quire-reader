@@ -283,6 +283,7 @@ function keys(e) {
   if (lock.on) {
     // Turning pages, and nothing else. Quire's own shortcuts and the browser's for zoom and Back are kept from doing anything.
     lock.show(); if (key === 'Enter') { e.preventDefault(); if (!e.repeat) lock.press(); return; }
+    if (key === 'k' && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); if (!e.repeat) lock.pressK(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) { if ('+=-0,/fo[]'.includes(key) || /^Arrow/.test(key)) e.preventDefault(); return; }
     const go = { ArrowRight: () => reader.turn(1), ArrowLeft: () => reader.turn(-1), PageDown: () => reader.forth(1), PageUp: () => reader.forth(-1), ' ': () => reader.forth(e.shiftKey ? -1 : 1), ...reader.tall && { ArrowDown: () => reader.scroll(90), ArrowUp: () => reader.scroll(-90) } }[key];
     if (key !== 'Tab') e.preventDefault(); return go?.();

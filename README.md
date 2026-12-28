@@ -88,7 +88,7 @@ A PDF can also be read as one long column: under **Aa**, set **Move through the 
 
 ## Locking the screen
 
-The padlock at the top (on a phone, **Aa**, **Lock the screen**), or **K**, fills the screen and hides every control. Pages still turn and scroll; highlights, links, zoom, shortcuts and the way back to the library do nothing. To leave, hold **Hold to unlock** for a second, or hold Enter. The screen also stays awake where the browser allows it.
+The padlock at the top (on a phone, **Aa**, **Lock the screen**), or **K**, fills the screen and hides every control. Pages still turn and scroll; highlights, links, zoom, shortcuts and the way back to the library do nothing. To leave, hold **Hold to unlock** for a second, hold Enter for a second, or hold **K** for three seconds. The screen also stays awake where the browser allows it.
 
 This stops accidents, not people. A web page cannot block Esc from leaving full screen (Chrome and Edge ask for it to be held), switching apps or closing the window. If full screen ends, Quire stays locked in its window. To keep someone in the app, use Guided Access on iPhone and iPad or app pinning on Android.
 
