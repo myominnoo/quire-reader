@@ -60,7 +60,8 @@ button.g{min-width:52px;min-height:52px;border-radius:26px}button.g:hover{backgr
 .cover::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 5px 0 6px -5px #0006,inset 0 0 0 .5px var(--line)}
 .cover img{width:100%;height:100%;object-fit:cover}.cover svg{position:absolute;inset:0;width:100%;height:100%;stroke:none}
 .cover b,.cover small{position:relative;padding:18px 16px 16px 20px;overflow-wrap:anywhere;overflow:hidden}.cover b{font:600 21px/1.14 var(--serif);max-height:62%}.cover small{font-size:13px;font-weight:600;max-height:38%}
-#shelf progress{appearance:none;display:block;width:100%;height:4px;border:0;border-radius:2px;overflow:hidden;background:var(--line)}
+.about{display:flex;align-items:center;gap:10px;color:var(--soft);font-size:12px;font-weight:600}.about span{display:flex;align-items:center;gap:5px;flex:none}.about svg{width:16px;height:16px}
+#shelf progress{appearance:none;display:block;flex:1;min-width:0;width:0;height:4px;border:0;border-radius:2px;overflow:hidden;background:var(--line)}
 #shelf progress::-webkit-progress-bar{background:none}#shelf progress::-webkit-progress-value{background:var(--accent)}#shelf progress::-moz-progress-bar{background:var(--accent)}
 #shelf .del{position:absolute;right:6px;top:6px;min-width:44px;min-height:44px;padding:0;background:var(--firm);opacity:0;transition:opacity .16s}#shelf li:hover .del,#shelf .del:focus-visible{opacity:1}
 @media(hover:none){#shelf .del{opacity:1}}
@@ -108,16 +109,18 @@ q{font:16px/1.45 var(--serif);background:var(--tone);-webkit-box-decoration-brea
 #peek{position:absolute;bottom:calc(100% + 12px);translate:-50% 0;width:max-content;max-width:min(260px,70vw);padding:8px 16px;border-radius:16px;background:var(--card);box-shadow:0 0 0 .5px var(--line),0 12px 30px -10px var(--drop);text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
 #peek b{display:block;font-weight:600}#peek span{display:block;font-size:13px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#peek span:empty{display:none}
 #pct{min-width:46px;white-space:nowrap;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
-#contents,#type{border-radius:22px;overflow:auto;opacity:0;visibility:hidden;transform:scale(.92);transition:opacity .16s,transform .2s var(--glide),visibility .2s;z-index:8}
-#contents.on,#type.on{opacity:1;visibility:visible;transform:none;transition:opacity .18s,transform .5s var(--spring),visibility 0s}#contents{transform-origin:28px calc(100% + 40px)}#type{transform-origin:calc(100% - 130px) -30px}
+#contents,#type,#zooms{border-radius:22px;overflow:auto;opacity:0;visibility:hidden;transform:scale(.92);transition:opacity .16s,transform .2s var(--glide),visibility .2s;z-index:8}
+#contents.on,#type.on,#zooms.on{opacity:1;visibility:visible;transform:none;transition:opacity .18s,transform .5s var(--spring),visibility 0s}#contents{transform-origin:28px calc(100% + 40px)}#type,#zooms{transform-origin:calc(100% - 130px) -30px}#zooms{transform-origin:calc(100% - 200px) -30px}
 #contents{align-self:end;justify-self:center;width:min(620px,100% - 48px);max-height:calc(100% - 100px);margin-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 68px)}
-#type{position:absolute;right:16px;top:calc(max(14px,env(safe-area-inset-top)) + 64px);width:min(340px,100% - 32px);max-height:calc(100% - 100px);padding:20px;display:grid;gap:18px}
+#type,#zooms{position:absolute;right:16px;top:calc(max(14px,env(safe-area-inset-top)) + 64px);width:min(340px,100% - 32px);max-height:calc(100% - 100px);padding:20px;display:grid;gap:18px}
 .head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:10px 8px 6px 22px;background:var(--card);border-radius:22px 22px 0 0}.head h2{font:600 20px var(--serif)}
 #toc{padding:0 10px 12px}#toc button{width:100%;justify-content:flex-start;text-align:left;padding:9px 12px;line-height:1.35;border-radius:12px}#toc button[aria-current]{color:var(--accent);font-weight:650}
 fieldset{border:0;margin:0;padding:0;min-width:0}legend,#type label{font-size:14px;color:var(--soft)}legend{padding:0;margin-bottom:6px}
-#type{padding-top:0}#type .head{margin:0 -20px -10px}#type label{display:grid;grid-template-columns:1fr auto}#type label input{grid-column:1/-1}
+#type,#zooms{padding-top:0}#zooms{width:min(380px,100% - 32px)}:is(#type,#zooms) .head{margin:0 -20px -10px}#type label{display:grid;grid-template-columns:1fr auto}#type label input{grid-column:1/-1}
 .seg,.faces{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}.faces{grid-auto-flow:row;grid-template-columns:1fr 1fr}
 .seg button,.faces button{border:1px solid var(--line);border-radius:14px}[data-set] button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#zooms .row{display:flex;align-items:center;gap:6px;margin:0 -8px}#zooms .row input{flex:1}#zooms .row button{padding:0}#zoom-out{margin:3px auto 0 12px;color:var(--soft);font-variant-numeric:tabular-nums}
+#zooms .seg button{min-width:0;padding:0 4px;font-variant-numeric:tabular-nums}#zooms .seg svg{width:17px;height:17px}#b-zoom span{min-width:38px;font-size:14px;font-variant-numeric:tabular-nums}
 .swatches [value=light]{background:#fff;color:#251c2b}.swatches [value=sepia]{background:#f6ebd3;color:#432f20}.swatches [value=dark]{background:#1f1925;color:#d9d0de}
 #need{justify-self:center;align-self:start;z-index:3;display:flex;align-items:center;gap:8px;margin:10px 28px;padding:6px 6px 6px 18px;border-radius:26px}
 
@@ -169,7 +172,7 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 
 /* The focus ring follows the rounded shape it belongs to, and sits inside where a scrolling area would cut it off. */
 #chat-card:has(#chat-log:focus-visible){outline:2px solid var(--accent);outline-offset:0}
-:is(#shelf-scroll,#side-nav,#side-nav button,#contents,#toc button,#type,#notes,#chat-set,#chat-quote,#note-view,.head button):focus-visible{outline-offset:-2px}
+:is(#shelf-scroll,#side-nav,#side-nav button,#contents,#toc button,#type,#zooms,#notes,#chat-set,#chat-quote,#note-view,.head button):focus-visible{outline-offset:-2px}
 #notes,#chat-set,#note-view,input[type=range]{border-radius:14px}#note-view{border-radius:0 0 20px 20px}#side-nav .row button{border-radius:12px}
 
 /* The browser's own parts, dressed to match */
@@ -213,13 +216,15 @@ dialog,dialog::backdrop{transition:opacity .2s,transform .22s var(--glide),displ
   #shelf-scroll{padding:calc(var(--t) + 140px) 20px 40px}
   #side-nav{top:calc(var(--t) + 64px);background:var(--firm);visibility:hidden;opacity:0;transform:translateX(-28px) scale(.97);transform-origin:0 0;transition:opacity .2s,transform .24s var(--glide),visibility .24s}.menu #side-nav{visibility:visible;opacity:1;transform:none;transition:opacity .2s,transform .5s var(--spring),visibility 0s}}
 @media(max-width:699px){
-  #viewset,#reader>header [data-light],#undo span,#chapter{display:none}
+  #viewset,#reader>header [data-light],#undo span,#b-zoom span,#chapter{display:none}
   #shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 18px}
   #reader>header{gap:8px;padding:max(8px,env(safe-area-inset-top)) 8px 8px}#reader>header p{padding:0 16px}#title{font-size:16px}#undo{padding:0}
   #stage,.double #stage{width:100%;border-radius:18px 18px 0 0;padding:0 0 66px}#margin{right:-4px}
   #pages{padding:0 8px 74px}.leaving{inset:0 8px 74px}
-  #dock{width:calc(100% - 16px);margin-bottom:max(8px,env(safe-area-inset-bottom))}#contents{width:calc(100% - 16px)}#type{right:8px;width:calc(100% - 16px)}
+  #dock{width:calc(100% - 16px);margin-bottom:max(8px,env(safe-area-inset-bottom))}#contents{width:calc(100% - 16px)}#type,#zooms{right:8px;width:calc(100% - 16px)}
   #side{top:calc(max(8px,env(safe-area-inset-top)) + 60px);width:auto;max-width:none;left:8px;right:8px;margin:0;bottom:max(8px,env(safe-area-inset-bottom))}
   #mark{left:8px!important;right:8px;max-width:none;top:auto!important;bottom:calc(76px + env(safe-area-inset-bottom))}#mark.editing{top:calc(68px + env(safe-area-inset-top))!important;bottom:auto}#mark .row{justify-content:space-between}#mark :is(#mark-note,#mark-ask,#mark-copy) svg{display:none}#mark .row button{padding:0 5px;min-width:34px;font-size:14px}#note-view{max-width:none}}
 @media(max-width:399px){#full{display:none}}
+/* The Return button takes the title's place where there is no room for both. */
+@media(max-width:479px){#reader.pdf>header:has(#undo:not([hidden])) p{display:none}}
 @media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important;animation:none!important}}

@@ -37,7 +37,7 @@ Not supported: DRM-protected books, PDFs locked with a password, and exact fixed
 
 ## PDFs
 
-A PDF's pages keep their own layout, so the typeface and line height settings do not apply. Under **Aa**, choose **Whole page** or **Full width**, or zoom up to 500%. Pinching works too, as do the text size keys. Highlights, notes, Ask AI, contents and the slider work as they do in an EPUB.
+A PDF's pages keep their own layout, so the typeface and line height settings do not apply. The magnifier at the top opens **Zoom**: presets from 100% to 200%, a slider up to 500%, and whether 100% means the **Whole page** or its **Full width**. Pinching works too, as do the text size keys. Highlights, notes, Ask AI, contents and the slider work as they do in an EPUB.
 
 - Sentences are found from the position of the lines, so tables, footnotes and unusual layouts can confuse them. Select the words by hand there. A sentence that runs on to the next page is marked one page at a time.
 - A scanned PDF is only pictures. It can be read, but nothing in it can be selected.
@@ -78,7 +78,7 @@ In Ask AI, the settings button opens the model, prompts and connection. **Prompt
 
 ## Folders
 
-**Choose folder** in the sidebar shows every EPUB and PDF in a folder and its subfolders, with covers, beside the books you added yourself. Opening one keeps a copy in the browser. After adding files to the folder, use **Rescan**. Chrome and Edge remember the folder between visits; other browsers ask for it again before opening a book that is not yet on the shelf.
+**Choose folder** in the sidebar shows every EPUB and PDF in a folder and its subfolders, with covers, beside the books you added yourself. An icon under each cover shows its format. Opening one keeps a copy in the browser. After adding files to the folder, use **Rescan**. Chrome and Edge remember the folder between visits; other browsers ask for it again before opening a book that is not yet on the shelf.
 
 ## Claude and ChatGPT
 

@@ -38,9 +38,9 @@ function showSettings() {
   $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--desk').trim();
   const next = { light: 'Day. Change to Sepia', sepia: 'Sepia. Change to Night', dark: 'Night. Change to Day' }[settings.theme];
   document.querySelectorAll('[data-light]').forEach(b => { b.title = `${next} (L)`; b.setAttribute('aria-label', next); });
-  document.querySelectorAll('[data-set] button').forEach(b => b.setAttribute('aria-pressed', settings[b.parentElement.dataset.set] === b.value));
+  document.querySelectorAll('[data-set] button').forEach(b => b.setAttribute('aria-pressed', String(settings[b.parentElement.dataset.set]) === b.value));
   for (const id of ['size', 'leading']) { const r = $('#' + id); r.style.setProperty('--at', (settings[id] - r.min) / (r.max - r.min)); }
-  { const z = $('#zoom'); z.value = Math.log(settings.zoom) / Math.log(ZOOM); z.style.setProperty('--at', z.value); $('#zoom-out').textContent = Math.round(settings.zoom * 100) + '%'; z.setAttribute('aria-valuetext', $('#zoom-out').textContent); }
+  { const z = $('#zoom'); z.value = Math.log(settings.zoom) / Math.log(ZOOM); z.style.setProperty('--at', z.value); const now = Math.round(settings.zoom * 100) + '%'; $('#zoom-out').textContent = $('#b-zoom span').textContent = now; z.setAttribute('aria-valuetext', now); $('#b-zoom').setAttribute('aria-label', `Zoom, ${now}`); $('#zoom-less').disabled = settings.zoom <= 1; $('#zoom-more').disabled = settings.zoom >= ZOOM; }
   $('#size').value = settings.size; $('#size-out').textContent = settings.size;
   $('#leading').value = settings.leading; $('#leading-out').textContent = settings.leading.toFixed(1);
   $('#reader').classList.toggle('double', settings.view === 'double');
@@ -52,9 +52,12 @@ function set(change) {
   if (book) reader.apply(full());
 }
 // Larger or smaller: the text of an EPUB, or the page of a PDF. No direction means back to the usual size.
-const resize = d => set(book?.fixed ? d ? { zoom: Math.round(Math.max(1, Math.min(ZOOM, settings.zoom * 1.2 ** d)) * 100) / 100 } : { zoom: 1, fit: 'page' } : { size: d ? Math.max(12, Math.min(36, settings.size + d)) : 19 });
-document.querySelectorAll('[data-set]').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) g.dataset.set === 'theme' ? light(() => b.value) : set({ [g.dataset.set]: b.value, ...g.dataset.set === 'fit' && { zoom: 1 } }); });
+const STEPS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, ZOOM];
+const zoomBy = d => d > 0 ? STEPS.find(z => z > settings.zoom) || ZOOM : STEPS.findLast(z => z < settings.zoom) || 1;
+const resize = d => set(book?.fixed ? d ? { zoom: zoomBy(d) } : { zoom: 1, fit: 'page' } : { size: d ? Math.max(12, Math.min(36, settings.size + d)) : 19 });
+document.querySelectorAll('[data-set]').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) g.dataset.set === 'theme' ? light(() => b.value) : set({ [g.dataset.set]: g.dataset.set === 'zoom' ? +b.value : b.value, ...g.dataset.set === 'fit' && { zoom: 1 } }); });
 $('#size').oninput = e => set({ size: +e.target.value });
+$('#zoom-less').onclick = () => resize(-1); $('#zoom-more').onclick = () => resize(1);
 $('#zoom').oninput = e => set({ zoom: Math.round(ZOOM ** e.target.value * 100) / 100 });
 reader.addEventListener('zoom', e => set({ zoom: e.detail }));
 $('#leading').oninput = e => set({ leading: +e.target.value });
@@ -62,7 +65,7 @@ const light = pick => swap('light', () => set({ theme: pick() })).catch(fail);
 document.querySelectorAll('[data-light]').forEach(b => b.onclick = () => light(() => { const all = ['light', 'sepia', 'dark']; return all[(all.indexOf(settings.theme) + 1) % 3]; }));
 
 /* Panels */
-const panels = { '#contents': '#b-toc', '#type': '#b-type' };
+const panels = { '#contents': '#b-toc', '#type': '#b-type', '#zooms': '#b-zoom' };
 function panel(id) {
   let closed;
   for (const [p, b] of Object.entries(panels)) {
@@ -73,13 +76,13 @@ function panel(id) {
   closed?.focus();
   if (id === '#contents') $('#toc [aria-current]')?.scrollIntoView({ block: 'center' });
 }
-$('#b-toc').onclick = () => panel('#contents'); $('#b-type').onclick = () => panel('#type');
+$('#b-toc').onclick = () => panel('#contents'); $('#b-type').onclick = () => panel('#type'); $('#b-zoom').onclick = () => panel('#zooms');
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => panel());
 $('#stage').addEventListener('click', () => panel());
 // The space around the page turns pages too.
 $('#reader').onclick = e => {
   if (e.target !== $('#reader')) return;
-  if (document.querySelector('#contents.on,#type.on')) return panel();
+  if (document.querySelector('#contents.on,#type.on,#zooms.on')) return panel();
   const r = $('#stage').getBoundingClientRect(); reader.tap(e.clientX < r.left + r.width / 2 ? 0 : r.width);
 };
 
@@ -268,7 +271,7 @@ function keys(e) {
   else {
     const turn = d => () => reader.turn(d), on = d => () => reader.forth(d), up = d => reader.tall && (() => reader.scroll(d * 90)), step = d => e.shiftKey ? String(at.ownerDocument?.getSelection() || '') ? null : () => chapter(d) : turn(d);
     // Inside a panel these scroll it, as they do anywhere else.
-    const page = at.closest?.('#side,#contents,#type') ? {} : { PageDown: on(1), PageUp: on(-1), ArrowDown: up(1), ArrowUp: up(-1), ' ': at.closest?.('button') ? null : on(e.shiftKey ? -1 : 1), Home: () => ends(false), End: () => ends(true) };
+    const page = at.closest?.('#side,#contents,#type,#zooms') ? {} : { PageDown: on(1), PageUp: on(-1), ArrowDown: up(1), ArrowUp: up(-1), ' ': at.closest?.('button') ? null : on(e.shiftKey ? -1 : 1), Home: () => ends(false), End: () => ends(true) };
     act = { ...page, ArrowRight: step(1), ArrowLeft: step(-1), '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1),
       f: fullscreen, t: () => panel('#contents'), m: pen, h: picked() ? highlight : null,
       n: () => picked() ? $('#mark-note').click() : sideTab() === 'notes' ? side() : openSide('notes'),

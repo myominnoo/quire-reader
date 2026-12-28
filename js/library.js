@@ -7,6 +7,9 @@ const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text || '' });
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 
+// What each kind of book is called, and its icon.
+const KINDS = { epub: { name: 'EPUB', icon: 'book-text' }, pdf: { name: 'PDF', icon: 'file-text' } };
+
 // Drawn covers for books without a picture. The title picks the colours and shape, so a book always looks the same.
 const INKS = [['#b8452a', '#fff4ea', '#8f2f1a'], ['#24594f', '#eaf6ee', '#34715f'], ['#1f3f66', '#eaf2fb', '#3d6d9e'], ['#d8a63c', '#35230a', '#b9811d'], ['#4b3673', '#f3ecff', '#7a5fb0'], ['#262b33', '#eef2f5', '#5b8f7d'], ['#8b1e2d', '#ffecec', '#5f0f1c'], ['#e8dfcf', '#2f261b', '#c98f5b'], ['#5d6e38', '#fbfdef', '#4f5f2d'], ['#8fb0c4', '#14242f', '#5f889f'], ['#c98aa0', '#321320', '#a8627b']];
 const SHAPES = ['M0 190C50 150 90 230 200 170V300H0z', 'M0 210L60 130L100 190L140 110L200 200V300H0z', 'M0 180H200V200H0zM0 220H200V232H0zM0 252H200V260H0z', 'M100 110A70 70 0 10100 250A70 70 0 10100 110zM100 135A45 45 0 11100 225A45 45 0 11100 135z', 'M60 130H140V210H60z', 'M0 300C20 200 60 160 100 150C140 160 180 200 200 300z', 'M20 150H60V300H20zM70 180H120V300H70zM130 130H180V300H130z', 'M100 300C60 240 60 180 100 110C140 180 140 240 100 300z'];
@@ -41,7 +44,7 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast }) {
     });
     items = [...[...left.values()].map(rec => ({ rec })), ...files].map(({ rec, file }) => ({
       rec, file, key: rec?.id || file.path, title: rec?.title || file.title, author: rec?.author || file?.author || '',
-      cover: rec?.cover || file?.cover, pct: rec?.pct || 0, begun: !!rec?.opened, when: rec ? rec.opened || rec.added : 0, path: file?.path }));
+      cover: rec?.cover || file?.cover, pct: rec?.pct || 0, begun: !!rec?.opened, type: rec?.type || (/\.pdf$/i.test(file?.path) ? 'pdf' : 'epub'), when: rec ? rec.opened || rec.added : 0, path: file?.path }));
     const keys = new Set(items.map(b => b.key)); for (const [k, u] of urls) if (!keys.has(k)) { URL.revokeObjectURL(u.url); urls.delete(k); }
     tiles.clear(); notes = null;
     if (view.place.startsWith('dir:') && !places().includes(view.place)) view.place = 'all';
@@ -86,9 +89,11 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast }) {
       cover = el('span', 'cover'); const img = el('img'); img.alt = ''; img.loading = 'lazy'; img.src = picture(b.key, b.cover);
       img.onerror = () => cover.replaceWith(drawn(b.title, b.author)); cover.append(img);
     } else cover = drawn(b.title, b.author);
-    open.title = [b.title, b.author].filter(Boolean).join('\n'); open.setAttribute('aria-label', [b.title, b.author].filter(Boolean).join(', '));
+    const kind = KINDS[b.type];
+    open.title = [b.title, b.author, kind.name].filter(Boolean).join('\n'); open.setAttribute('aria-label', [b.title, b.author, kind.name].filter(Boolean).join(', '));
     const bar = el('progress'); bar.value = b.pct; bar.setAttribute('aria-label', 'Read');
-    open.append(cover); li.append(open, bar);
+    const about = el('div', 'about'), type = el('span'); type.innerHTML = `<svg aria-hidden="true"><use href="#i-${kind.icon}"/></svg>${kind.name}`; type.setAttribute('aria-hidden', true);
+    about.append(type, bar); open.append(cover); li.append(open, about);
     if (b.file?.error && !b.rec) { open.disabled = true; li.append(el('p', 'error', b.file.error)); }
     open.onclick = () => { clicked = open.firstChild; return b.rec ? openId(b.rec.id) : folder.open(b.file).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); }); };
     if (b.rec) {
