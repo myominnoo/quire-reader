@@ -21,6 +21,7 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/store.js`: IndexedDB, for browsers without folder access
 - `js/organise.js`: the Organise page
 - `js/edit.js`: the Edit book dialog
+- `js/steps.js`: the minus and plus buttons beside sliders
 - `js/menu.js`: the small menu for reading status
 - `js/picker.js`: the searchable subject list
 - `js/catalog.js`: suggestions, Open Library, AI cataloguing, duplicates

@@ -18,6 +18,7 @@ import { initLock } from './lock.js';
 import { initTime } from './timepage.js';
 import { initFocus } from './focus.js';
 import * as time from './time.js';
+import { place } from './steps.js';
 import { initBridge, sharePage, sync } from './bridge.js';
 
 const $ = s => document.querySelector(s), root = document.documentElement;
@@ -56,7 +57,7 @@ function showSettings() {
   const next = { light: 'Day. Change to Sepia', sepia: 'Sepia. Change to Night', dark: 'Night. Change to Day' }[settings.theme];
   document.querySelectorAll('[data-light]').forEach(b => { b.title = `${next} (L)`; b.setAttribute('aria-label', next); });
   document.querySelectorAll('[data-set] button').forEach(b => b.setAttribute('aria-pressed', String(settings[b.parentElement.dataset.set]) === b.value));
-  document.querySelectorAll('[data-range]').forEach(r => { const v = settings[r.dataset.range]; r.value = v; r.style.setProperty('--at', (v - r.min) / (r.max - r.min)); });
+  document.querySelectorAll('[data-range]').forEach(r => place(r, settings[r.dataset.range]));
   document.querySelectorAll('[data-out]').forEach(o => { const v = settings[o.dataset.out]; o.textContent = o.dataset.out === 'leading' ? v.toFixed(1) : v; });
   Object.assign($('#set-sample').style, { fontFamily: settings.font === 'book' ? 'var(--serif)' : full().stack, fontSize: settings.size + 'px', lineHeight: settings.leading });
   { const z = $('#zoom'); z.value = Math.log(settings.zoom) / Math.log(ZOOM); z.style.setProperty('--at', z.value); const now = Math.round(settings.zoom * 100) + '%'; $('#zoom-out').textContent = $('#b-zoom span').textContent = now; z.setAttribute('aria-valuetext', now); $('#b-zoom').setAttribute('aria-label', `Zoom, ${now}`); $('#zoom-less').disabled = settings.zoom <= 1; $('#zoom-more').disabled = settings.zoom >= ZOOM; }

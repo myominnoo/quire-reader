@@ -2,6 +2,7 @@
 import * as time from './time.js';
 import * as prefs from './prefs.js';
 import * as shelf from './shelf.js';
+import { place } from './steps.js';
 import { day, date, step, weekday, monday, rule, met, streak, logged, span, about } from './streak.js';
 const $ = s => document.querySelector(s), el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
 const icon = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`, days = n => `${n} day${n === 1 ? '' : 's'}`;
@@ -28,7 +29,7 @@ export function initTime({ toast, openId, settings, face, changed, now }) {
   function controls() {
     document.querySelectorAll('[data-goal]').forEach(g => {
       const v = goals[g.dataset.goal];
-      if (g.type === 'checkbox') g.checked = v; else if (g.localName === 'input') { g.value = v; g.style.setProperty('--at', (v - g.min) / (g.max - g.min)); const t = !v ? 'No goal' : `${v} minutes`; g.setAttribute('aria-valuetext', t); g.previousElementSibling.textContent = t; }
+      if (g.type === 'checkbox') g.checked = v; else if (g.localName === 'input') { place(g, v); const t = !v ? 'No goal' : `${v} minutes`; g.setAttribute('aria-valuetext', t); g.closest('.slide').querySelector('output').textContent = t; }
       else g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', g.dataset.goal === 'days' ? v.includes(+b.value) : String(v) === b.value));
     });
   }

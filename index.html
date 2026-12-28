@@ -46,6 +46,7 @@
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
     <symbol id="i-notebook-pen" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol>
     <symbol id="i-panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
     <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
@@ -65,7 +66,6 @@
     <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
     <symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4"/><path d="M2 12h20"/><path d="m6 8-4 4 4 4"/></symbol>
     <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6"/><path d="M8 11h6"/></symbol>
-    <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M8 11h6"/></symbol>
     <symbol id="i-archive-restore" viewBox="0 0 24 24"><path d="M12 13v8"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="m9 16 3-3 3 3"/><rect x="2" y="3" width="20" height="5" rx="1"/></symbol>
     <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
     <symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
@@ -154,7 +154,7 @@
     <fieldset class="for-pdf"><legend>Move through the PDF</legend><div class="seg" data-set="scroll">
       <button value="off">Page by page</button><button value="on">Continuous</button></div></fieldset>
     <fieldset class="for-text"><legend>Typeface</legend><div class="faces" data-set="font"></div></fieldset>
-    <label class="for-text slide">Size <output data-out="size"></output><input id="size" data-range="size" type="range" min="12" max="36" step="1"></label>
+    <div class="for-text slide">Size <output data-out="size"></output><input id="size" data-range="size" type="range" min="12" max="36" step="1"></div>
     <button id="type-focus" class="quiet"><svg><use href="#i-timer"/></svg>Focus timer</button>
     <button id="type-lock" class="quiet" data-lock><svg><use href="#i-lock"/></svg>Lock the screen</button>
     <button class="quiet" data-settings><svg><use href="#i-settings"/></svg>More settings</button>
@@ -162,13 +162,13 @@
   <section id="focus" class="g firm" aria-label="Focus timer" inert>
     <div class="head"><h2>Focus timer</h2><button data-close aria-label="Close focus timer" title="Close focus timer"><svg><use href="#i-x"/></svg></button></div>
     <p id="focus-now" role="status" hidden><b></b></p>
-    <div id="focus-set"><label class="slide">Read for <output></output><input data-goal="focus" type="range" min="5" max="90" step="5"></label><label class="slide">Break <output></output><input data-goal="rest" type="range" min="1" max="30" step="1"></label><label class="check"><input type="checkbox" data-goal="lock"> Lock the screen while reading</label></div>
+    <div id="focus-set"><div class="slide">Read for <output></output><input data-goal="focus" type="range" min="5" max="90" step="5"></div><div class="slide">Break <output></output><input data-goal="rest" type="range" min="1" max="30" step="1"></div><label class="check"><input type="checkbox" data-goal="lock"> Lock the screen while reading</label></div>
     <div class="acts"><button id="focus-go" class="solid"><svg><use href="#i-play"/></svg><span></span></button><button id="focus-pause" class="solid" hidden><svg><use href="#i-pause"/></svg><span></span></button><button id="focus-stop" class="quiet" hidden><svg><use href="#i-square"/></svg>End</button></div>
     <p id="focus-day" class="soft"></p>
   </section>
   <section id="zooms" class="g firm for-pdf" aria-label="Zoom" inert>
     <div class="head"><h2>Zoom</h2><output id="zoom-out" for="zoom"></output><button data-close aria-label="Close zoom" title="Close zoom"><svg><use href="#i-x"/></svg></button></div>
-    <div class="row"><button id="zoom-less" aria-label="Zoom out" title="Zoom out"><svg><use href="#i-zoom-out"/></svg></button><input id="zoom" type="range" min="0" max="1" step="0.01" aria-label="Zoom"><button id="zoom-more" aria-label="Zoom in" title="Zoom in"><svg><use href="#i-zoom-in"/></svg></button></div>
+    <div class="steps"><button id="zoom-less" aria-label="Zoom out" title="Zoom out"><svg><use href="#i-minus"/></svg></button><input id="zoom" type="range" min="0" max="1" step="0.01" aria-label="Zoom"><button id="zoom-more" aria-label="Zoom in" title="Zoom in"><svg><use href="#i-plus"/></svg></button></div>
     <div class="seg" data-set="zoom" role="group" aria-label="Zoom to"><button value="1">100%</button><button value="1.25">125%</button><button value="1.5">150%</button><button value="1.75">175%</button><button value="2">200%</button></div>
     <fieldset><legend>At 100%, show the</legend><div class="seg" data-set="fit">
       <button value="page"><svg><use href="#i-file"/></svg>Whole page</button><button value="width"><svg><use href="#i-move-horizontal"/></svg>Full width</button></div></fieldset>
@@ -237,19 +237,19 @@
       <h3>Text</h3>
       <div id="set-sample" aria-hidden="true"><p>The river moved slowly past the old houses. By evening the lamps were lit, and the traveller sat down to read.</p></div>
       <fieldset><legend>Typeface</legend><div class="faces" data-set="font"></div></fieldset>
-      <label class="slide">Size <output data-out="size"></output><input data-range="size" type="range" min="12" max="36" step="1"></label>
-      <label class="slide">Line height <output data-out="leading"></output><input data-range="leading" type="range" min="1.1" max="2.4" step="0.1"></label>
+      <div class="slide">Size <output data-out="size"></output><input data-range="size" type="range" min="12" max="36" step="1"></div>
+      <div class="slide">Line height <output data-out="leading"></output><input data-range="leading" type="range" min="1.1" max="2.4" step="0.1"></div>
       <fieldset><legend>Page margins</legend><div class="seg" data-set="edge"><button value="narrow">Narrow</button><button value="normal">Normal</button><button value="wide">Wide</button></div></fieldset>
       <p>These change the text of EPUB books. A PDF keeps its own layout.</p>
     </section>
     <section data-page="goals">
-      <label class="slide">Daily goal <output></output><input data-goal="minutes" type="range" min="0" max="120" step="5"></label>
+      <div class="slide">Daily goal <output></output><input data-goal="minutes" type="range" min="0" max="120" step="5"></div>
       <fieldset><legend>Reading days</legend><div class="seg" id="goals-days" data-goal="days"></div></fieldset>
       <fieldset><legend>One missed day a week</legend><div class="seg" data-goal="free"><button value="true">Forgive it</button><button value="false">Ends the streak</button></div></fieldset>
       <p>A new goal counts from today. Days already past keep the goal they had.</p>
       <h3>Focus timer</h3>
-      <label class="slide">Read for <output></output><input data-goal="focus" type="range" min="5" max="90" step="5"></label>
-      <label class="slide">Break <output></output><input data-goal="rest" type="range" min="1" max="30" step="1"></label>
+      <div class="slide">Read for <output></output><input data-goal="focus" type="range" min="5" max="90" step="5"></div>
+      <div class="slide">Break <output></output><input data-goal="rest" type="range" min="1" max="30" step="1"></div>
       <label class="check"><input type="checkbox" data-goal="lock"> Lock the screen while reading</label>
       <h3>Counting</h3>
       <fieldset><legend>Count my reading time</legend><div class="seg" data-goal="on"><button value="true">On</button><button value="false">Off</button></div></fieldset>
