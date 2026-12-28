@@ -26,7 +26,7 @@ Point Quire at a folder of books and it shows every EPUB and PDF in it, with cov
 One or two pages at a time, turned by button, key, swipe or tap. Your place is kept for every book.
 
 - Pages that turn like paper, or slide
-- Day, Sepia and Night
+- Day, Sepia and Night, or Auto, which turns to Night at sunset
 - Typeface, size, line height and margins
 
 <table>
@@ -93,7 +93,7 @@ Select a word and press **Look up** to open it in an online dictionary. MyOrdbok
 
 Quire counts the time you spend reading and keeps it in your books folder. Nothing is sent anywhere.
 
-- A Home page that opens with the book you are reading
+- A Home page that opens with the book you are reading, with your books beside it on a large screen
 - A daily goal, reading days and a streak
 - A calendar of the last weeks, and time for each book
 - A focus timer with breaks, which asks if you are still reading
@@ -105,7 +105,7 @@ Quire counts the time you spend reading and keeps it in your books folder. Nothi
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/focus.webp" alt="The focus timer" width="100%"><br>The focus timer</td>
-<td width="50%"><img src="docs/screenshots/calendar.webp" alt="The calendar and the time spent on each book" width="100%"><br>The calendar and the time spent on each book</td>
+<td width="50%"><img src="docs/screenshots/calendar.webp" alt="The calendar, with progress and time spent for each book" width="100%"><br>The calendar, with progress and time spent for each book</td>
 </tr>
 </table>
 
@@ -177,6 +177,7 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/annotate.js`: highlights and notes
 - `js/lock.js`: the reading lock
 - `js/time.js`: counts reading time and keeps it
+- `js/sky.js`, `js/places.js`: sunset, worked out from the time zone
 - `js/streak.js`: dates, goals and streaks
 - `js/timepage.js`: reading time on the Home page, and Goals settings
 - `js/focus.js`: the focus timer
@@ -190,7 +191,8 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/dialog.js`: the one dialog used for every question
 - `js/text.js`: light formatting for AI answers and notes
 - `js/bridge.js`: link to the local bridge
-- `sw.js`: offline cache; bump `CACHE` if you rename or remove files
+- `sw.js`: the version number and the offline cache; raise `VERSION` with every release
+- `tools/build_places.py`: regenerates `js/places.js`
 - `tools/build_assets.py`: regenerates the PNG icons and bundled guide
 
 PDF.js 6.5.438 is in `lib/pdfjs-6.5.438` (Apache License 2.0; its fonts and decoders carry their own licences beside them). To update it, copy the new files into a folder named after the version, regenerate `files.json`, and change the folder name in `js/pdf.js` and `sw.js`.
@@ -240,9 +242,15 @@ Select a word, or a phrase of up to four words, and press **Look up**, or **D**.
 
 In **Settings**, **Reading**, you can hide the button or use another dictionary: paste its address with `%s` where the word goes, such as `https://en.wiktionary.org/wiki/%s`. MyOrdbok is a separate project and Quire is not connected with it.
 
+## Light
+
+**Auto** is the usual light: Day, and Night while your computer is set to dark or the sun is down. **Settings**, **Appearance** can follow only the computer, only the sun, or times you set. Day, Sepia and Night there, under **Aa**, or with **L** stay as chosen until you pick Auto again.
+
+Quire works out sunset on your computer from your time zone, so it never asks for your location and nothing is sent anywhere. It is usually right to within half an hour. In a very wide time zone it can be further out, and set times suit better.
+
 ## Reading time, goals and the focus timer
 
-**Home** is the first page, and the Quire icon always leads back to it. It opens with the book you are reading and a **Continue** button, then shows today against your goal, your streak, the last weeks as a calendar and the time spent on each book. Time counts only while a book is open in the window you are using, and stops after three quiet minutes without a page turn, scroll, tap, key or mouse movement. Quire also estimates the time left in a book from your own pace, after about ten minutes and a fiftieth of the book.
+**Home** is the first page, and the Quire icon always leads back to it. It opens with the book you are reading and a **Continue** button, then shows today against your goal, your streak, the last weeks as a calendar, and your progress and time for each book. On a large window the books have a panel of their own that scrolls by itself, and on a wider one the calendar shows a year. Time counts only while a book is open in the window you are using, and stops after three quiet minutes without a page turn, scroll, tap, key or mouse movement. Quire also estimates the time left in a book from your own pace, after about ten minutes and a fiftieth of the book.
 
 **Settings**, **Goals** sets the daily goal (20 minutes to start with, 0 for none), your reading days, and whether one missed day a week is forgiven. Today never breaks a streak until it is over, and reading on a day off adds to it. A new goal counts from the day you set it. Counting can be turned off there.
 

@@ -54,3 +54,19 @@ export function glide(group, on) {
   new MutationObserver(l => { if (l.some(m => m.target !== mark)) put(true); }).observe(group, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-current'] });
   new ResizeObserver(() => put(false)).observe(group);
 }
+
+// Parts of a page that arrive one after another. Each part has a name and remembers when it started, so a page that is drawn
+// again half way through carries on from there, and one drawn again later does not start over.
+export function arrival() {
+  const at = new Map();
+  return {
+    again() { at.clear(); },
+    play(part, el, frames, { delay = 0, duration = 620, easing = GLIDE } = {}) {
+      const t = performance.now(); if (!at.has(part)) at.set(part, calm() || swapping() ? -Infinity : t);
+      const past = t - at.get(part); if (past >= delay + duration || calm()) return;
+      el.animate(frames, { delay, duration, easing, fill: 'backwards' }).currentTime = past;
+    },
+  };
+}
+export const RISE = [{ opacity: 0, transform: 'translateY(22px) scale(.985)' }, { opacity: 1, transform: 'none' }];
+export const home = arrival();

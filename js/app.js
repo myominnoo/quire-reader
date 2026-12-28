@@ -15,6 +15,7 @@ import { swap, shift, glide } from './motion.js';
 import { mac, mod, named } from './shortcuts.js';
 import { initSettings } from './settings.js';
 import { initLock } from './lock.js';
+import * as sky from './sky.js';
 import { initTime } from './timepage.js';
 import { initFocus } from './focus.js';
 import * as time from './time.js';
@@ -31,10 +32,15 @@ const FACES = {
   sans: ['Sans', 'system-ui,sans-serif'],
   verdana: ['Verdana', 'Verdana,Geneva,sans-serif'],
 };
-const settings = { theme: matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light', view: 'single', font: 'serif', size: 19, leading: 1.6, margin: 'on', fit: 'page', zoom: 1, turn: 'turn', scroll: 'off', edge: 'normal' };
-Object.assign(settings, prefs.get('reading', {}));
-prefs.on('reading', v => { Object.assign(settings, v); showSettings(); if (book) reader.apply(full()); });
-const full = () => ({ ...settings, stack: (FACES[settings.font] || FACES.serif)[1] });
+const system = matchMedia('(prefers-color-scheme:dark)');
+const settings = { theme: 'auto', when: 'both', from: '20:00', to: '07:00', view: 'single', font: 'serif', size: 19, leading: 1.6, margin: 'on', fit: 'page', zoom: 1, turn: 'turn', scroll: 'off', edge: 'normal' };
+// Before there was Auto, every change saved the light as well, chosen or not. One that only matched the computer becomes Auto.
+const older = v => v && !v.when && v.theme === (system.matches ? 'dark' : 'light') ? { ...v, theme: 'auto' } : v;
+Object.assign(settings, older(prefs.get('reading', {})));
+prefs.on('reading', v => { Object.assign(settings, older(v)); showSettings(); if (book) reader.apply(full()); });
+// The light on the page now: the one chosen, or the one that Auto gives.
+const shown = () => settings.theme === 'auto' ? sky.night(settings, system.matches) ? 'dark' : 'light' : settings.theme;
+const full = () => ({ ...settings, theme: shown(), stack: (FACES[settings.font] || FACES.serif)[1] });
 
 const reader = viewer($('#stage'));
 let book, bookId, marked, back, wanted, opening = 0, started = false;
@@ -52,10 +58,18 @@ function toast(msg, act) {
 for (const [k, [name, stack]] of Object.entries(FACES)) {
   document.querySelectorAll('.faces').forEach(g => { const b = document.createElement('button'); b.value = k; b.textContent = name; b.style.fontFamily = stack; g.append(b); });
 }
+// The button goes round Day, Sepia, Night and Auto. From Auto it goes to the light after the one on the page, so every press shows.
+const turned = () => { const all = ['light', 'sepia', 'dark', 'auto'], now = settings.theme === 'auto' ? shown() : settings.theme; return all[(all.indexOf(now) + 1) % (settings.theme === 'auto' ? 3 : 4)]; };
+function autoSay() {
+  $('#auto-light').hidden = settings.theme !== 'auto'; $('#auto-times').hidden = settings.when !== 'times'; if (settings.theme !== 'auto') return;
+  document.querySelectorAll('[data-time]').forEach(i => { if (i !== document.activeElement) i.value = settings[i.dataset.time]; });
+  const at = sky.here(), n = sky.next(Date.now(), at), sun = n ? `${n.rise ? 'Sunrise' : 'Sunset'} is at about ${new Date(n.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : 'The sun does not rise or set today', from = at.name ? `, worked out from your time zone (${at.name}).` : ', worked out from your clock.';
+  $('#auto-say').textContent = { both: `Night while your computer is set to dark, and from sunset to sunrise. ${sun}${from}`, system: 'Follows the light or dark setting of your computer.', sunset: `Night from sunset to sunrise. ${sun}${from}`, times: 'Night between these times, and Day the rest of the time.' }[settings.when];
+}
 function showSettings() {
-  root.dataset.theme = settings.theme;
+  root.dataset.theme = shown(); root.dataset.mode = settings.theme; autoSay();
   $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--desk').trim();
-  const next = { light: 'Day. Change to Sepia', sepia: 'Sepia. Change to Night', dark: 'Night. Change to Day' }[settings.theme];
+  const NAMES = { auto: 'Auto', light: 'Day', sepia: 'Sepia', dark: 'Night' }, next = `${NAMES[settings.theme]}. Change to ${NAMES[turned()]}`;
   document.querySelectorAll('[data-light]').forEach(b => { b.title = `${next} (L)`; b.setAttribute('aria-label', next); });
   document.querySelectorAll('[data-set] button').forEach(b => b.setAttribute('aria-pressed', String(settings[b.parentElement.dataset.set]) === b.value));
   document.querySelectorAll('[data-range]').forEach(r => place(r, settings[r.dataset.range]));
@@ -74,13 +88,17 @@ function set(change) {
 const STEPS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, ZOOM];
 const zoomBy = d => d > 0 ? STEPS.find(z => z > settings.zoom) || ZOOM : STEPS.findLast(z => z < settings.zoom) || 1;
 const resize = d => set(book?.fixed ? d ? { zoom: zoomBy(d) } : { zoom: 1, fit: 'page' } : { size: d ? Math.max(12, Math.min(36, settings.size + d)) : 19 });
-document.querySelectorAll('[data-set]').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) g.dataset.set === 'theme' ? light(() => b.value) : set({ [g.dataset.set]: g.dataset.set === 'zoom' ? +b.value : b.value, ...g.dataset.set === 'fit' && { zoom: 1 } }); });
+document.querySelectorAll('[data-set]').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) g.dataset.set === 'theme' ? light(() => b.value) : g.dataset.set === 'when' ? light(() => 'auto', { when: b.value }) : set({ [g.dataset.set]: g.dataset.set === 'zoom' ? +b.value : b.value, ...g.dataset.set === 'fit' && { zoom: 1 } }); });
 document.querySelectorAll('[data-range]').forEach(r => r.oninput = () => set({ [r.dataset.range]: +r.value }));
 $('#zoom-less').onclick = () => resize(-1); $('#zoom-more').onclick = () => resize(1);
 $('#zoom').oninput = e => set({ zoom: Math.round(ZOOM ** e.target.value * 100) / 100 });
 reader.addEventListener('zoom', e => set({ zoom: e.detail }));
-const light = pick => swap('light', () => set({ theme: pick() })).catch(fail);
-document.querySelectorAll('[data-light]').forEach(b => b.onclick = () => light(() => { const all = ['light', 'sepia', 'dark']; return all[(all.indexOf(settings.theme) + 1) % 3]; }));
+const light = (pick, more) => swap('light', () => set({ theme: pick(), ...more })).catch(fail);
+document.querySelectorAll('[data-light]').forEach(b => b.onclick = () => light(turned));
+// Auto moves on by itself: when the computer changes, at sunset and sunrise, and after the computer wakes.
+const follow = () => { if (settings.theme !== 'auto') return; if (shown() !== root.dataset.theme) swap('light', () => { showSettings(); if (book) reader.apply(full()); }).catch(fail); else autoSay(); };
+system.addEventListener('change', follow); setInterval(follow, 30000); document.addEventListener('visibilitychange', () => { if (!document.hidden) follow(); });
+document.querySelectorAll('[data-time]').forEach(i => i.onchange = () => { if (i.value) light(() => 'auto', { [i.dataset.time]: i.value }); else i.value = settings[i.dataset.time]; });
 
 /* Panels */
 const panels = { '#contents': '#b-toc', '#type': '#b-type', '#zooms': '#b-zoom', '#focus': '#b-focus' };

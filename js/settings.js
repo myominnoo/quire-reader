@@ -34,7 +34,7 @@ export function initSettings({ folder, before, ai }) {
   }
   // The offline copy in use is named after its version (sw.js).
   async function version() {
-    const all = await globalThis.caches?.keys().catch(() => []) || [], v = Math.max(0, ...all.map(k => +/^quire-(\d+)$/.exec(k)?.[1] || 0));
+    const all = await globalThis.caches?.keys().catch(() => []) || [], v = all.map(k => /^quire-(\d+(?:\.\d+)+)$/.exec(k)?.[1]).filter(Boolean).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
     $('#set-version').textContent = v ? `Version ${v}, saved for use offline.` : 'Not saved for use offline yet.';
   }
   nav.onclick = e => { const b = e.target.closest('[data-part]'); if (b) { go(b.dataset.part); focus(); } };
