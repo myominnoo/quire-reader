@@ -147,15 +147,19 @@ export function initLibrary({ timepage, folder, savedNotes, openId, openNote, to
     } open.append(cover); li.append(open, about);
     if (b.file?.error && !b.rec) { open.disabled = true; li.append(el('p', 'error', b.file.error)); }
     open.onclick = () => { clicked = open.firstChild; return b.rec ? openId(b.rec.id) : folder.open(b.file).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); }); };
+    // Without a mouse there is no hovering, so the same things are in a menu under the cover, clear of its title.
+    const more = things => { const m = el('button', 'more'); m.innerHTML = '<svg aria-hidden="true"><use href="#i-ellipsis-vertical"/></svg>'; m.title = 'More'; m.setAttribute('aria-label', `More for ${b.title}`); m.setAttribute('aria-haspopup', 'menu'); m.onclick = () => menu(m, { label: b.title, options: things, onPick: v => things.find(t => t.value === v).run() }); about.append(m); };
     if (b.rec) {
       const del = el('button', 'del g'); del.innerHTML = '<svg><use href="#i-trash-2"/></svg>'; del.title = 'Remove from library'; del.setAttribute('aria-label', `Remove ${b.title} from the library`);
       del.onclick = () => remove(b); li.append(del);
+      more([{ value: 'remove', icon: 'trash-2', name: 'Remove from library', hint: 'Asks first', run: del.onclick }]);
     } else if (folder.root()) {
       const put = el('button', 'del g'); put.innerHTML = '<svg><use href="#i-archive"/></svg>';
       const change = el('button', 'del pen g'); change.innerHTML = '<svg><use href="#i-pencil"/></svg>'; change.title = 'Edit name and subject'; change.setAttribute('aria-label', `Edit ${b.title}`); change.onclick = () => edit(b.file); li.append(change);
       const home = b.path.includes('/') ? b.path.split('/')[0] : '', tag = el('button', 'tag'); tag.innerHTML = '<svg aria-hidden="true"><use href="#i-tag"/></svg>'; tag.append(el('span', '', isDewey(home) ? home : home || 'No subject')); tag.title = 'Change subject'; tag.setAttribute('aria-label', `Subject of ${b.title}: ${home || 'none'}. Change`); tag.setAttribute('aria-haspopup', 'listbox'); tag.onclick = () => choose(tag, b.file); li.append(tag); lift(li, b);
       put.title = 'Archive'; put.setAttribute('aria-label', `Archive ${b.title}`);
       put.onclick = async () => { if (await ask({ title: `Archive “${b.title}”?`, text: 'The file moves to the Archive folder with its notes, and leaves your library. You can restore it in Organise.', yes: 'Archive', icon: 'archive' })) { if (await folder.ready()) organise().archive([b.file]); } }; li.append(put);
+      more([{ value: 'edit', icon: 'pencil', name: 'Edit name and subject', hint: 'Title, author and folder', run: change.onclick }, { value: 'archive', icon: 'archive', name: 'Archive', hint: 'Asks first. You can restore it', run: put.onclick }]);
     }
     return li;
   }

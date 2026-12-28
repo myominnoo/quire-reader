@@ -1,5 +1,5 @@
 // Network first so updates arrive at once; the cache covers every offline load.
-const CACHE = 'quire-26';
+const CACHE = 'quire-27';
 const SHELL = ['./', 'app.css', 'js/app.js', 'js/book.js', 'js/epub.js', 'js/pdf.js', 'js/view.js', 'js/reader.js', 'js/pages.js', 'js/store.js', 'js/shelf.js', 'js/vault.js', 'js/disk.js', 'js/mover.js', 'js/prefs.js', 'js/names.js', 'js/dewey.js', 'js/catalog.js', 'js/organise.js', 'js/plain.js', 'js/picker.js', 'js/menu.js', 'js/lookup.js', 'js/steps.js', 'js/time.js', 'js/streak.js', 'js/timepage.js', 'js/focus.js', 'js/lock.js', 'js/settings.js', 'js/turn.js', 'js/roll.js', 'js/edit.js', 'js/folder.js', 'js/library.js', 'js/annotate.js', 'js/chat.js', 'js/cloud.js', 'js/shortcuts.js', 'js/text.js', 'js/motion.js', 'js/dialog.js', 'js/export.js', 'js/notefile.js', 'js/bridge.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'books/quire-guide.epub'];
 // The PDF viewer is large and never changes under this name, so it has a cache of its own that outlives updates.
 const LIB = 'lib/pdfjs-6.5.438/', PDF = 'quire-pdf-6.5.438';

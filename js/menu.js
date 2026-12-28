@@ -8,11 +8,11 @@ box.onkeydown = e => {
   if (to !== undefined) { e.preventDefault(); all.at(to % all.length).focus(); } if (e.key === 'Tab') box.hidePopover(); if (e.key !== 'Escape') e.stopPropagation();
 };
 box.addEventListener('toggle', e => { if (e.newState === 'closed') { from?.setAttribute('aria-expanded', false); if (document.activeElement === document.body || box.contains(document.activeElement)) from?.focus({ preventScroll: true }); } });
-// options: [{ value, icon, name, hint }]. onPick(value) runs only when a different one is chosen.
+// options: [{ value, icon, name, hint }]. onPick(value) runs only when a different one is chosen. Without current, they are plain actions.
 export function menu(anchor, { label, options, current, onPick }) {
   document.body.append(box); from = anchor; take = onPick; box.setAttribute('aria-label', label);
   box.replaceChildren(...options.map(o => {
-    const b = document.createElement('button'), on = o.value === current; b.role = 'menuitemradio'; b.tabIndex = -1; b.setAttribute('aria-checked', on);
+    const b = document.createElement('button'), on = current !== undefined && o.value === current; b.role = current === undefined ? 'menuitem' : 'menuitemradio'; b.tabIndex = -1; if (current !== undefined) b.setAttribute('aria-checked', on);
     b.innerHTML = `<svg aria-hidden="true"><use href="#i-${o.icon}"/></svg><span><b></b><small></small></span>${on ? '<svg aria-hidden="true"><use href="#i-check"/></svg>' : ''}`;
     b.querySelector('b').textContent = o.name; b.querySelector('small').textContent = o.hint;
     b.onclick = () => { box.hidePopover(); if (!on) take(o.value); }; return b;

@@ -10,7 +10,7 @@ export function initSettings({ folder, before, ai }) {
     part = name; box.classList.add('in');
     for (const b of tabs) { const on = b.dataset.part === name; b.toggleAttribute('aria-current', on); if (on) { b.setAttribute('aria-current', 'true'); $('#set-name').textContent = b.textContent.trim(); } }
     for (const s of $('#set-body').children) s.hidden = s.dataset.page !== name;
-    $('#set-body').scrollTop = 0; if (name === 'ai') ai(); if (name === 'library') library(); if (name === 'help') version();
+    $('#set-body').scrollTop = 0; if (name === 'ai') ai(); if (name === 'library') library(); if (name === 'about') version();
   }
   function open(name) {
     before(); go(name || part); if (!name && small.matches) box.classList.remove('in');

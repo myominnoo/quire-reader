@@ -250,6 +250,8 @@ Each computer that shares the folder writes its own file in `.quire/reading`, an
 
 ## Keyboard shortcuts
 
+**Settings**, **About** shows the version and links to this page on GitHub.
+
 Press **⌘ /** on a Mac or **Ctrl /** on Windows for the full list, also in **Settings**, **Help**.
 
 | | Mac | Windows |
@@ -323,7 +325,7 @@ Safari, Firefox and phones cannot write to a folder. There, Quire keeps a copy o
 
 You can also change one book from the library:
 
-- **By hand**: the pencil on a cover opens its title, author and subject. The label under the cover changes only the subject.
+- **By hand**: the pencil on a cover, or ⋮ under it on a touch screen, opens its title, author and subject. The label under the cover changes only the subject.
 - **With AI**: **Suggest with AI** in the same dialog fills in what it can prove from the book, for you to check.
 - **By dragging**: drag a cover on to a folder in the sidebar, or on to **Another subject…** to choose from the whole Dewey list.
 

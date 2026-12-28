@@ -42,6 +42,9 @@
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
     <symbol id="i-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></symbol>
+    <symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-message-circle-warning" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
     <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
@@ -78,6 +81,7 @@
     <symbol id="i-wand-sparkles" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></symbol>
     <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
     <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+    <symbol id="i-ellipsis-vertical" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
     <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></symbol>
   </defs>
 </svg>
@@ -220,6 +224,7 @@
     <button data-part="ai"><svg><use href="#i-sparkles"/></svg><span>AI</span><svg class="more"><use href="#i-chevron-right"/></svg></button>
     <button data-part="library"><svg><use href="#i-library"/></svg><span>Library</span><svg class="more"><use href="#i-chevron-right"/></svg></button>
     <button data-part="help"><svg><use href="#i-circle-question-mark"/></svg><span>Help</span><svg class="more"><use href="#i-chevron-right"/></svg></button>
+    <button data-part="about"><svg><use href="#i-info"/></svg><span>About</span><svg class="more"><use href="#i-chevron-right"/></svg></button>
   </nav>
   <div id="set-main">
     <div class="bar"><button id="set-back" aria-label="All settings" title="All settings"><svg><use href="#i-chevron-left"/></svg></button><h2 id="set-name"></h2></div>
@@ -300,9 +305,15 @@
     </section>
     <section data-page="help">
       <div id="keys"><h3>Keyboard shortcuts</h3><div id="keys-list"></div></div>
-      <h3>About Quire Reader</h3>
-      <p id="set-version"></p>
-      <a class="quiet" href="https://github.com/myominnoo/quire-reader#readme" target="_blank" rel="noopener noreferrer">Read the full guide</a>
+      <h3>Guide</h3>
+      <a class="quiet" href="https://github.com/myominnoo/quire-reader#readme" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-external-link"/></svg>Read the full guide</a>
+    </section>
+    <section data-page="about">
+      <div id="about-top"><img src="icons/icon-192.png" alt="" width="64" height="64"><div><b>Quire Reader</b><p id="set-version"></p></div></div>
+      <p>A reader for EPUB and PDF books that works offline. Your books, notes and reading time stay in your own folder, or in this browser if you have not chosen one. Quire has no account, no adverts and no tracking.</p>
+      <div class="acts"><a class="quiet" href="https://github.com/myominnoo/quire-reader" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-external-link"/></svg>View on GitHub</a><a class="quiet" href="https://github.com/myominnoo/quire-reader/issues" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-message-circle-warning"/></svg>Report a problem</a></div>
+      <h3>Made with</h3>
+      <p><a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener noreferrer">PDF.js</a> by Mozilla shows PDFs (Apache License 2.0). The icons are from <a href="https://lucide.dev" target="_blank" rel="noopener noreferrer">Lucide</a> (ISC License).</p>
     </section>
     </div>
   </div>
