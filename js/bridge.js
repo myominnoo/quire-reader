@@ -20,6 +20,8 @@ export async function connect() {
     const h = await call('/api/hello');
     if (h.app !== 'quire-bridge') throw 0;
     bridge.on = true; bridge.blocked = false; localStorage.quireBridgeOn = '1';
+    // Remembered for when the bridge is not running: its full command, and whether its Start button is set up.
+    if (h.command) { localStorage.quireBridgeCommand = h.command; bridge.starter = h.starter; if (h.starter) localStorage.quireStarter = '1'; else delete localStorage.quireStarter; }
     await sync(); app?.share();
   } catch (e) { bridge.on = false; bridge.blocked = await refused(); }
   return bridge.on;

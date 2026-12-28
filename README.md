@@ -145,6 +145,8 @@ Quire can be installed as an app and works without a connection. Phones, Safari 
 
 On a Mac, double-click **Start Quire.command**. It starts Quire on your computer and opens it in your browser. Anywhere else, run `python3 tools/quire_bridge.py`, then open http://localhost:8321. Keep the window open while you read.
 
+On a Mac, `python3 tools/quire_bridge.py --install` also adds a **Start bridge** button to **Settings**, **AI**, so you can start the bridge from the page, on the website too. It makes a small app, Quire Bridge, in the Applications folder of your home folder. Your browser asks before it opens the app, and the app can only start the bridge, whatever page asks. If you move Quire's folder, run the command again. `--uninstall` removes the app.
+
 To use it on a phone, host the folder on any static HTTPS host. Service workers and installation need HTTPS (localhost is exempt).
 
 - `js/book.js`: opens either kind of book
@@ -370,7 +372,7 @@ Quire looks for your own folder with the same three digits, then the same two, a
 
 ### With Claude Code or Codex, no API key
 
-If Claude Code or Codex is installed on your computer and signed in, Ask AI can use it. Start the bridge (below), open **Settings**, **AI**, and press **Use** beside its name. Codex inside the ChatGPT app is found too. Quire never switches to either by itself.
+If Claude Code or Codex is installed on your computer and signed in, Ask AI can use it. Start the bridge (below), open **Settings**, **AI**, and press **Use** beside its name. While the bridge is not running, that page shows its command with a **Copy** button. Codex inside the ChatGPT app is found too. Quire never switches to either by itself.
 
 On the website, Chrome and Edge ask before Quire may reach your computer; choose **Allow**. After a No, allow it in the site settings beside the web address, or use Quire at http://localhost:8321, where nothing needs allowing. Your books and notes are in the folder, so choose the same folder there.
 

@@ -3,12 +3,13 @@
 
   python3 tools/quire_bridge.py            serve the app, notes sync, AI proxy and MCP (http://localhost:8321/mcp)
   python3 tools/quire_bridge.py --open     the same, and opens Quire in your browser
+  python3 tools/quire_bridge.py --install  the same, and on a Mac adds a Start bridge button to Quire (--uninstall removes it)
   python3 tools/quire_bridge.py --stdio    the same, speaking MCP over stdio for clients that launch it themselves
 
 It listens on this computer only. A copy of your notes for AI tools is kept in ~/.quire/bridge.sqlite3;
 the originals are the Markdown files in your book folder.
 """
-import argparse, http.client, json, mimetypes, os, queue, re, shutil, sqlite3, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, uuid, webbrowser
+import argparse, http.client, json, mimetypes, os, plistlib, queue, re, shlex, shutil, sqlite3, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, uuid, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -273,6 +274,39 @@ def agent_answer(id, model, messages):
             p.kill(); p.wait()
 
 
+# ---------- The Start bridge button (Mac) ----------
+# A web page cannot start a program. It can open a link that belongs to an app, once the reader agrees, so --install makes a small app
+# for quire-bridge: links. It ignores what the link says and only runs this file in Terminal, so a link from another page can do no more.
+STARTER, SCHEME = Path.home() / 'Applications' / 'Quire Bridge.app', 'quire-bridge'
+LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
+
+def command():
+    me = str(Path(__file__).resolve())
+    return f'py "{me}"' if os.name == 'nt' else f'python3 {shlex.quote(me)}'
+
+def ours(app, scheme):
+    try: return plistlib.loads((app / 'Contents' / 'Info.plist').read_bytes())['CFBundleURLTypes'][0]['CFBundleURLSchemes'] == [scheme]
+    except (OSError, ValueError, KeyError, IndexError, TypeError): return False
+
+def install(app=STARTER, scheme=SCHEME, run=None):
+    if app.exists() and not ours(app, scheme): sys.exit(f'{app} is a different app, so nothing was changed.')
+    files = {
+        'MacOS/start': '#!/bin/sh\nexec /usr/bin/open -a Terminal "$(dirname "$0")/../Resources/Quire Bridge.command"\n',
+        'Resources/Quire Bridge.command': f'#!/bin/sh\nclear\nexec {run or command()}\n',
+    }
+    for name, text in files.items():
+        f = app / 'Contents' / name; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(text); f.chmod(0o755)
+    (app / 'Contents' / 'Info.plist').write_bytes(plistlib.dumps({
+        'CFBundleIdentifier': f'io.github.myominnoo.{scheme}', 'CFBundleName': app.stem, 'CFBundleExecutable': 'start', 'CFBundlePackageType': 'APPL',
+        'CFBundleShortVersionString': '1.0', 'CFBundleVersion': '1', 'LSUIElement': True,
+        'CFBundleURLTypes': [{'CFBundleURLName': app.stem, 'CFBundleURLSchemes': [scheme]}]}))
+    subprocess.run([LSREGISTER, '-f', str(app)], check=True)
+
+def uninstall(app=STARTER, scheme=SCHEME):
+    if not ours(app, scheme): return False
+    subprocess.run([LSREGISTER, '-u', str(app)]); shutil.rmtree(app); return True
+
+
 # ---------- HTTP ----------
 class Handler(BaseHTTPRequestHandler):
     store = ai = None
@@ -313,7 +347,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/ai/servers': return self.json({'servers': ['custom'] if self.ai else list(ai_ports())})
             if path == '/api/ai/agents': return self.json({'agents': agents()})
             if path.startswith('/api/ai/'): return self.proxy(path[len('/api/ai/'):], body)
-            if path == '/api/hello': return self.json({'app': 'quire-bridge', 'id': self.store.get('id')})
+            if path == '/api/hello': return self.json({'app': 'quire-bridge', 'id': self.store.get('id'), 'command': command(), 'starter': ours(STARTER, SCHEME)})
             if path == '/mcp':
                 if body is None: return self.json({'error': 'POST only'}, 405)
                 r = mcp(self.store, json.loads(body))
@@ -384,10 +418,18 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--stdio', action='store_true', help='speak MCP over stdio')
     ap.add_argument('--open', action='store_true', help='open Quire in the browser')
+    ap.add_argument('--install', action='store_true', help='add a Start bridge button to Quire (Mac)')
+    ap.add_argument('--uninstall', action='store_true', help='remove the Start bridge button')
     ap.add_argument('--port', type=int, default=8321)
     ap.add_argument('--ai', help='OpenAI-compatible address, e.g. http://127.0.0.1:1234/v1 (default: find Llama, Ollama and LM Studio)')
     ap.add_argument('--data', type=Path, default=Path.home() / '.quire' / 'bridge.sqlite3')
     o = ap.parse_args()
+    if (o.install or o.uninstall) and sys.platform != 'darwin': sys.exit('The Start bridge button works on a Mac only.')
+    if o.uninstall: print('Removed the Start bridge button.' if uninstall() else 'There was no Start bridge button to remove.'); return
+    if o.install:
+        try: install()
+        except (OSError, subprocess.SubprocessError) as e: sys.exit(f'The Start bridge button could not be added ({e}).')
+        print(f'Added the Start bridge button. It uses {STARTER}.', flush=True)
     Handler.store, Handler.ai = Store(o.data), o.ai and o.ai.rstrip('/')
     try: server = ThreadingHTTPServer(('127.0.0.1', o.port), Handler)
     except OSError as e:

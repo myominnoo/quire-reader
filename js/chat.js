@@ -192,7 +192,7 @@ export function initChat({ context, addNote, toast, show, online }) {
     if (!answer) { if (about === ctx && history.at(-1)?.role === 'user') history.pop(); return; }
     if (about !== ctx) return;
     history.push({ role: 'assistant', content: answer });
-    if (about) { const put = (b, icon, text) => { b.innerHTML = `<svg><use href="#i-${icon}"/></svg>`; b.append(text); };
+    if (about) {
       const b = document.createElement('button'); put(b, 'notebook-pen', 'Save as note'); b.onclick = async () => { if (await addNote(about.at, answer)) { put(b, 'check', 'Saved'); b.disabled = true; } };
       const c = document.createElement('button'); put(c, 'copy', 'Copy'); c.onclick = () => navigator.clipboard.writeText(answer).then(() => { put(c, 'check', 'Copied'); setTimeout(() => put(c, 'copy', 'Copy'), 1600); }, () => toast('Copying is blocked in this browser.'));
       const row = document.createElement('div'); row.className = 'row'; row.append(b, c); out.append(row); grow();
@@ -225,15 +225,32 @@ export function initChat({ context, addNote, toast, show, online }) {
   // While these settings are open, a bridge that has just been started is noticed.
   setInterval(async () => { if (!bridge.on && !linking && !document.hidden && !localStorage.quireBridgeOff && $('#chat-set').offsetHeight && await connect()) link(true); }, 4000);
   const COMPANY = { claude: 'Anthropic', codex: 'OpenAI' }, SIGN_IN = { claude: 'Run claude in Terminal once and sign in.', codex: 'Open Codex or the ChatGPT app and sign in.' };
+  function put(b, icon, text) { b.innerHTML = `<svg><use href="#i-${icon}"/></svg>`; b.append(text); }
+  const MAC = /^Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
+  // A command to paste into Terminal, with a button that copies it.
+  function line(text) {
+    const box = document.createElement('div'), c = document.createElement('code'), b = document.createElement('button'); box.className = 'command'; c.textContent = text; b.type = 'button'; b.className = 'quiet'; put(b, 'copy', 'Copy');
+    b.onclick = () => navigator.clipboard.writeText(text).then(() => { put(b, 'check', 'Copied'); setTimeout(() => put(b, 'copy', 'Copy'), 1600); }, () => toast('Copying is blocked in this browser.'));
+    box.append(c, b); return box;
+  }
+  const setup = run => { const p = document.createElement('p'); p.textContent = `To get a Start bridge button here, ${bridge.on ? 'run this once in Terminal, then press Look again' : 'use this command once instead'}. It adds a small app, Quire Bridge, to the Applications folder in your home folder.`; return [p, line(run + ' --install')]; };
   function agentRows() {
     const list = $('#agent-list');
     if (!bridge.on || !agents) {
-      const p = document.createElement('p'), c = document.createElement('code'), here = Object.assign(document.createElement('a'), { href: 'http://localhost:8321/', target: '_blank', rel: 'noopener', textContent: 'localhost:8321' }); c.textContent = 'python3 tools/quire_bridge.py';
-      if (bridge.on) p.append('The running bridge is an older version. Stop it, update Quire’s files, then start it again: ', c);
-      else if (localStorage.quireBridgeOff) p.append('You disconnected the bridge. Press Look again to connect it.');
-      else if (bridge.blocked) p.append('Your browser is blocking this website from reaching your computer. Open the site settings beside the web address, allow access to apps on this device or the local network, then press Look again. Or start the bridge and use Quire at ', here, ', where nothing needs allowing.');
-      else p.append('A web page cannot see other apps, so Quire looks for these through its bridge, which is not running. On a Mac, double-click Start Quire in Quire’s folder, and Quire connects by itself. Or run this in that folder: ', c);
-      return list.replaceChildren(p);
+      const p = document.createElement('p'), here = Object.assign(document.createElement('a'), { href: 'http://localhost:8321/', target: '_blank', rel: 'noopener', textContent: 'localhost:8321' });
+      const full = localStorage.quireBridgeCommand, run = full || 'python3 tools/quire_bridge.py', where = full ? 'paste this into Terminal' : 'run this in Quire’s folder';
+      if (bridge.on) { p.append(`The running bridge is an older version. Stop it, update Quire’s files, then ${where} to start it again:`); return list.replaceChildren(p, line(run)); }
+      if (localStorage.quireBridgeOff) { p.append('You disconnected the bridge. Press Look again to connect it.'); return list.replaceChildren(p); }
+      if (bridge.blocked) { p.append('Your browser is blocking this website from reaching your computer. Open the site settings beside the web address, allow access to apps on this device or the local network, then press Look again. Or start the bridge and use Quire at ', here, `, where nothing needs allowing. To start it, ${where}:`); return list.replaceChildren(p, line(run)); }
+      const why = 'A web page cannot see other apps, so Quire looks for these through its bridge, which is not running. ';
+      if (MAC && localStorage.quireStarter) {
+        const go = Object.assign(document.createElement('button'), { type: 'button', className: 'solid start' }), or = document.createElement('p'); put(go, 'play', 'Start bridge');
+        go.onclick = () => { location.href = 'quire-bridge:start'; toast('If your browser asks, choose Open Quire Bridge. Quire then connects by itself.'); };
+        p.append(why, 'Start it here, and keep the Terminal window that opens.'); or.append(`Or ${where}:`);
+        return list.replaceChildren(p, go, or, line(run));
+      }
+      p.append(why, MAC ? `Double-click Start Quire in Quire’s folder, or ${where}. Quire then connects by itself.` : `To start it, ${where}. Quire then connects by itself.`);
+      return list.replaceChildren(p, line(run), ...MAC ? setup(run) : []);
     }
     list.replaceChildren(...agents.map(a => {
       const row = document.createElement('div'), h = document.createElement('h4'), p = document.createElement('p'); row.dataset.agent = a.id; h.textContent = a.name;
@@ -245,9 +262,9 @@ export function initChat({ context, addNote, toast, show, online }) {
         row.append(b);
       }
       return row;
-    }));
+    }), ...MAC && bridge.starter === false ? setup(localStorage.quireBridgeCommand) : []);
   }
-  $('#agent-find').onclick = async () => { const b = $('#agent-find'); b.disabled = true; delete localStorage.quireBridgeOff; await linking; await link(); b.disabled = false; };
+  $('#agent-find').onclick = async () => { const b = $('#agent-find'); b.disabled = true; delete localStorage.quireBridgeOff; await linking; await connect(); await link(); b.disabled = false; };
 
   /* Claude and ChatGPT keys */
   function keyRows() {
