@@ -2,12 +2,13 @@
 """Quire bridge: connects the reader to AI tools on this computer. Python 3.9+, no dependencies.
 
   python3 tools/quire_bridge.py            serve the app, notes sync, AI proxy and MCP (http://localhost:8321/mcp)
+  python3 tools/quire_bridge.py --open     the same, and opens Quire in your browser
   python3 tools/quire_bridge.py --stdio    the same, speaking MCP over stdio for clients that launch it themselves
 
 It listens on this computer only. A copy of your notes for AI tools is kept in ~/.quire/bridge.sqlite3;
 the originals are the Markdown files in your book folder.
 """
-import argparse, http.client, json, mimetypes, os, queue, re, shutil, sqlite3, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, uuid
+import argparse, http.client, json, mimetypes, os, queue, re, shutil, sqlite3, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, uuid, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -370,9 +371,19 @@ class Handler(BaseHTTPRequestHandler):
             while chunk := r.read1(65536): self.wfile.write(chunk); self.wfile.flush()
 
 
+def running(port):
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/hello', timeout=3) as r: return json.load(r).get('app') == 'quire-bridge'
+    except (OSError, ValueError, AttributeError, http.client.HTTPException): return False
+
+def report():
+    say = {'ready': 'ready, uses {}', 'signed-out': 'found, but not signed in', 'missing': 'not found'}
+    for a in agents(): print(f"{a['name']}: {say.get(a['state'], 'found, but this version does not work with Quire').format(a['plan'])}", flush=True)
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--stdio', action='store_true', help='speak MCP over stdio')
+    ap.add_argument('--open', action='store_true', help='open Quire in the browser')
     ap.add_argument('--port', type=int, default=8321)
     ap.add_argument('--ai', help='OpenAI-compatible address, e.g. http://127.0.0.1:1234/v1 (default: find Llama, Ollama and LM Studio)')
     ap.add_argument('--data', type=Path, default=Path.home() / '.quire' / 'bridge.sqlite3')
@@ -381,10 +392,16 @@ def main():
     try: server = ThreadingHTTPServer(('127.0.0.1', o.port), Handler)
     except OSError as e:
         # Another bridge already serves the app; both share the same database.
+        if not o.stdio and running(o.port):
+            print(f'Quire is already running at http://localhost:{o.port}')
+            if o.open: webbrowser.open(f'http://localhost:{o.port}/')
+            return
         if not o.stdio: sys.exit(f'Port {o.port} is in use ({e}). Stop the other server or pass --port.')
         server = None
     if not o.stdio:
-        print(f'Quire: http://localhost:{o.port}\nMCP:   http://localhost:{o.port}/mcp\nPress Control-C to stop.', flush=True)
+        print(f'Quire: http://localhost:{o.port}\nMCP:   http://localhost:{o.port}/mcp\nKeep this window open while you read. Press Control-C to stop.', flush=True)
+        threading.Thread(target=report, daemon=True).start()
+        if o.open: webbrowser.open(f'http://localhost:{o.port}/')
         try: server.serve_forever()
         except KeyboardInterrupt: return
     if server: threading.Thread(target=server.serve_forever, daemon=True).start()

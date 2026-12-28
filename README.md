@@ -141,7 +141,7 @@ Quire can be installed as an app and works without a connection. Phones, Safari 
 
 ## Running it
 
-Run it locally with `python3 tools/quire_bridge.py`, then open http://localhost:8321.
+On a Mac, double-click **Start Quire.command**. It starts Quire on your computer and opens it in your browser. Anywhere else, run `python3 tools/quire_bridge.py`, then open http://localhost:8321. Keep the window open while you read.
 
 To use it on a phone, host the folder on any static HTTPS host. Service workers and installation need HTTPS (localhost is exempt).
 
@@ -358,6 +358,8 @@ Quire looks for your own folder with the same three digits, then the same two, a
 ### With Claude Code or Codex, no API key
 
 If Claude Code or Codex is installed on your computer and signed in, Ask AI can use it. Start the bridge (below), open **Settings**, **AI**, and press **Use** beside its name. Codex inside the ChatGPT app is found too. Quire never switches to either by itself.
+
+On the website, Chrome and Edge ask before Quire may reach your computer; choose **Allow**. After a No, allow it in the site settings beside the web address, or use Quire at http://localhost:8321, where nothing needs allowing. Your books and notes are in the folder, so choose the same folder there.
 
 - Quire runs the program you installed, with the sign-in it already has. It asks only whether you are signed in, and never reads passwords or tokens.
 - Questions count towards your own plan and go to Anthropic or OpenAI, with the same details as below.

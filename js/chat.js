@@ -75,7 +75,7 @@ export function initChat({ context, addNote, toast, show, online }) {
     clearTimeout(timer);
     if (!choice && !quiet) say('Looking for an AI…');
     if (!bridge.on && !localStorage.quireBridgeOff) await connect();
-    $('#bridge-state').textContent = bridge.on ? `Bridge connected at ${bridge.url}. AI tools can read and add notes.` : 'Bridge not running. AI tools can’t read or add notes.';
+    $('#bridge-state').textContent = bridge.on ? `Bridge connected at ${bridge.url}. AI tools can read and add notes.` : bridge.blocked ? 'The browser is blocking the bridge. See Claude Code and Codex below.' : 'Bridge not running. AI tools can’t read or add notes.';
     $('#bridge-off').hidden = !bridge.on;
     const near = (await addresses()).map(models), own = helpers(), far = Object.keys(cloud.SERVICES).filter(cloud.key).map(async id => {
       if (quiet && known[id]) return known[id]; // Repeated checks look for local servers only.
@@ -222,12 +222,17 @@ export function initChat({ context, addNote, toast, show, online }) {
   function choose(m) { choice = m; conf.model = choice.id; conf.base = choice.base; keep(); name(); online(choice.server); agentRows(); }
 
   /* Claude Code and Codex */
+  // While these settings are open, a bridge that has just been started is noticed.
+  setInterval(async () => { if (!bridge.on && !linking && !document.hidden && !localStorage.quireBridgeOff && $('#chat-set').offsetHeight && await connect()) link(true); }, 4000);
   const COMPANY = { claude: 'Anthropic', codex: 'OpenAI' }, SIGN_IN = { claude: 'Run claude in Terminal once and sign in.', codex: 'Open Codex or the ChatGPT app and sign in.' };
   function agentRows() {
     const list = $('#agent-list');
     if (!bridge.on || !agents) {
-      const p = document.createElement('p'), c = document.createElement('code'); c.textContent = 'python3 tools/quire_bridge.py';
-      p.append(bridge.on ? 'The running bridge is an older version. Stop it, update Quire’s files, then start it again: ' : 'A web page cannot see other apps, so Quire looks for these through its bridge, which is not running. Start it in Quire’s folder, then press Look again: ', c);
+      const p = document.createElement('p'), c = document.createElement('code'), here = Object.assign(document.createElement('a'), { href: 'http://localhost:8321/', target: '_blank', rel: 'noopener', textContent: 'localhost:8321' }); c.textContent = 'python3 tools/quire_bridge.py';
+      if (bridge.on) p.append('The running bridge is an older version. Stop it, update Quire’s files, then start it again: ', c);
+      else if (localStorage.quireBridgeOff) p.append('You disconnected the bridge. Press Look again to connect it.');
+      else if (bridge.blocked) p.append('Your browser is blocking this website from reaching your computer. Open the site settings beside the web address, allow access to apps on this device or the local network, then press Look again. Or start the bridge and use Quire at ', here, ', where nothing needs allowing.');
+      else p.append('A web page cannot see other apps, so Quire looks for these through its bridge, which is not running. On a Mac, double-click Start Quire in Quire’s folder, and Quire connects by itself. Or run this in that folder: ', c);
       return list.replaceChildren(p);
     }
     list.replaceChildren(...agents.map(a => {

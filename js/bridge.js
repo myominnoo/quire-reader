@@ -1,8 +1,14 @@
 // Optional link to tools/quire_bridge.py on this computer: syncs notes and shares the open page with local AI tools.
 import * as shelf from './shelf.js';
 const loopback = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-export const bridge = { on: false, url: localStorage.quireBridge || (loopback ? location.origin : 'http://localhost:8321') };
+export const bridge = { on: false, blocked: false, url: localStorage.quireBridge || (loopback ? location.origin : 'http://localhost:8321') };
 let app, busy, again;
+// Chrome and Edge ask before a website may reach this computer. After a No, every request fails as if nothing were running.
+async function refused() {
+  if (loopback) return false;
+  for (const name of ['loopback-network', 'local-network-access']) try { return (await navigator.permissions.query({ name })).state === 'denied'; } catch {}
+  return false;
+}
 
 async function call(path, body) {
   const r = await fetch(bridge.url + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -13,9 +19,9 @@ export async function connect() {
   try {
     const h = await call('/api/hello');
     if (h.app !== 'quire-bridge') throw 0;
-    bridge.on = true; localStorage.quireBridgeOn = '1';
+    bridge.on = true; bridge.blocked = false; localStorage.quireBridgeOn = '1';
     await sync(); app?.share();
-  } catch (e) { bridge.on = false; }
+  } catch (e) { bridge.on = false; bridge.blocked = await refused(); }
   return bridge.on;
 }
 export function disconnect() { bridge.on = false; delete localStorage.quireBridgeOn; }
