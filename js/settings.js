@@ -1,5 +1,6 @@
 // The Settings window. Each control is wired where its setting lives (app.js, chat.js, plain.js, folder.js); this file opens the
 // window, moves between its parts, and fills in what only it shows. On a phone the list of parts comes first.
+import './version.js';
 import { glide } from './motion.js';
 const $ = s => document.querySelector(s), box = $('#settings'), nav = $('#set-nav'), tabs = [...nav.querySelectorAll('[data-part]')];
 const small = matchMedia('(max-width:699px)');
@@ -32,10 +33,11 @@ export function initSettings({ folder, before, ai }) {
       unsupported: 'This browser can’t save files into a folder, so notes can’t be kept here. Use Chrome or Edge on a computer.',
     }[how];
   }
-  // The offline copy in use is named after its version (sw.js).
+  // The version comes from the app itself. The offline copy is named after its own version (sw.js), which can be newer than this page.
   async function version() {
-    const all = await globalThis.caches?.keys().catch(() => []) || [], v = all.map(k => /^quire-(\d+(?:\.\d+)+)$/.exec(k)?.[1]).filter(Boolean).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
-    $('#set-version').textContent = v ? `Version ${v}, saved for use offline.` : 'Not saved for use offline yet.';
+    const now = self.QUIRE, all = await globalThis.caches?.keys().catch(() => []) || [], order = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+    const saved = all.map(k => /^quire-(\d+(?:\.\d+)+)$/.exec(k)?.[1]).filter(Boolean).sort(order).at(-1);
+    $('#set-version').textContent = `Version ${now}. ${!saved ? 'Not saved for use offline yet.' : order(saved, now) > 0 ? `Version ${saved} is ready. Reload the page to use it.` : saved === now ? 'Saved for use offline.' : 'Still being saved for use offline.'}`;
   }
   nav.onclick = e => { const b = e.target.closest('[data-part]'); if (b) { go(b.dataset.part); focus(); } };
   nav.onkeydown = e => { const k = tabs.indexOf(document.activeElement), to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: -1 }[e.key]; if (k < 0 || to === undefined) return; e.preventDefault(); const b = tabs.at(to % tabs.length); b.focus(); if (!small.matches) go(b.dataset.part); };

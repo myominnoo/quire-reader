@@ -105,7 +105,7 @@ Quire counts the time you spend reading and keeps it in your books folder. Nothi
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/focus.webp" alt="The focus timer" width="100%"><br>The focus timer</td>
-<td width="50%"><img src="docs/screenshots/calendar.webp" alt="The calendar, with progress and time spent for each book" width="100%"><br>The calendar, with progress and time spent for each book</td>
+<td width="50%"><img src="docs/screenshots/calendar.webp" alt="The calendar, with each day listed" width="100%"><br>The calendar, with each day listed</td>
 </tr>
 </table>
 
@@ -191,7 +191,8 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/dialog.js`: the one dialog used for every question
 - `js/text.js`: light formatting for AI answers and notes
 - `js/bridge.js`: link to the local bridge
-- `sw.js`: the version number and the offline cache; raise `VERSION` with every release
+- `js/version.js`: the version number; raise it with every release
+- `sw.js`: the offline cache, named after the version
 - `tools/build_places.py`: regenerates `js/places.js`
 - `tools/build_assets.py`: regenerates the PNG icons and bundled guide
 
@@ -250,7 +251,7 @@ Quire works out sunset on your computer from your time zone, so it never asks fo
 
 ## Reading time, goals and the focus timer
 
-**Home** is the first page, and the Quire icon always leads back to it. It opens with the book you are reading and a **Continue** button, then shows today against your goal, your streak, the last weeks as a calendar, and your progress and time for each book. On a large window the books have a panel of their own that scrolls by itself, and on a wider one the calendar shows a year. Time counts only while a book is open in the window you are using, and stops after three quiet minutes without a page turn, scroll, tap, key or mouse movement. Quire also estimates the time left in a book from your own pace, after about ten minutes and a fiftieth of the book.
+**Home** is the first page, and the Quire icon always leads back to it. It opens with the book you are reading and a **Continue** button, then shows today against your goal, your streak, the last weeks as a calendar, and your progress and time for each book. On a large window Home stays fixed and only the panel of books scrolls, and on a wider one the calendar shows a year. Time counts only while a book is open in the window you are using, and stops after three quiet minutes without a page turn, scroll, tap, key or mouse movement. Quire also estimates the time left in a book from your own pace, after about ten minutes and a fiftieth of the book.
 
 **Settings**, **Goals** sets the daily goal (20 minutes to start with, 0 for none), your reading days, and whether one missed day a week is forgiven. Today never breaks a streak until it is over, and reading on a day off adds to it. A new goal counts from the day you set it. Counting can be turned off there.
 

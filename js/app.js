@@ -441,7 +441,7 @@ window.launchQueue?.setConsumer(async p => { if (p.files?.length) { await folder
 let prompt;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $('#install').hidden = false; });
 $('#install').onclick = () => { prompt?.prompt(); $('#install').hidden = true; };
-navigator.serviceWorker?.register('sw.js').catch(console.error);
+navigator.serviceWorker?.register('sw.js', { updateViaCache: 'none' }).catch(console.error);
 // Keeps the PDF viewer for offline use, once everything else has settled.
 navigator.serviceWorker?.ready.then(r => setTimeout(() => r.active?.postMessage('keep-pdf'), 4000));
 
