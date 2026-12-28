@@ -1,7 +1,7 @@
 // The minus and plus buttons beside a slider setting. Hold one to keep going.
 const icon = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
 document.querySelectorAll('.slide').forEach(s => {
-  const r = s.querySelector('input'), name = s.firstChild.textContent.trim(), row = document.createElement('div'); row.className = 'steps'; r.setAttribute('aria-label', name); r.replaceWith(row);
+  const r = s.querySelector('input'), name = s.firstChild.textContent.trim(), row = document.createElement('div'); row.className = 'stepper'; r.setAttribute('aria-label', name); r.replaceWith(row);
   const button = (way, sign, word) => {
     const b = document.createElement('button'); let timer, held = false; b.type = 'button'; b.innerHTML = icon(sign); b.title = word; b.setAttribute('aria-label', `${name}: ${word.toLowerCase()}`);
     const go = () => { way > 0 ? r.stepUp() : r.stepDown(); r.dispatchEvent(new Event('input', { bubbles: true })); }, stop = () => clearTimeout(timer);
@@ -15,5 +15,5 @@ document.querySelectorAll('.slide').forEach(s => {
 // Shows a value on a slider, and on its buttons when it is at an end.
 export function place(r, value) {
   r.value = value; r.style.setProperty('--at', (value - r.min) / (r.max - r.min));
-  const row = r.closest('.steps'); if (row) { row.firstChild.disabled = value <= +r.min; row.lastChild.disabled = value >= +r.max; }
+  const row = r.closest('.stepper'); if (row) { row.firstChild.disabled = value <= +r.min; row.lastChild.disabled = value >= +r.max; }
 }
