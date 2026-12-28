@@ -410,7 +410,7 @@ $('#sample').onclick = async () => {
 };
 let drag = 0;
 const hasFiles = e => !lock.on && e.dataTransfer?.types.includes('Files');
-addEventListener('dragenter', e => { if (hasFiles(e)) { drag++; $('#drop').hidden = false; } });
+addEventListener('dragenter', e => { if (!hasFiles(e)) return; if (!drag++) { const to = folder.root() && folder.name(); $('#drop b').textContent = to ? 'Drop to add to the Inbox' : 'Drop to add to your library'; $('#drop small').textContent = to ? `Copied into “${to}”. The originals stay where they are.` : ''; } $('#drop').hidden = false; });
 addEventListener('dragleave', e => { if (hasFiles(e) && --drag <= 0) { drag = 0; $('#drop').hidden = true; } });
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); drag = 0; $('#drop').hidden = true; if (!lock.on && e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });

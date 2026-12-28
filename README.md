@@ -183,7 +183,7 @@ You can also change one book from the library:
 
 The list can be searched by number, name or an everyday word, such as `heart` or `cooking`. Type a number and a name, such as `616 Diseases`, to make a new folder. The message after each change has an **Undo** button.
 
-**Inbox**: drop books on the window and they are copied to the `Inbox` folder, unless you already have the same file. Files you put there yourself are picked up too. With **File new books automatically when Quire is sure**, clear cases are filed at once.
+**Inbox**: drop books anywhere on the window, or on the box at the top of **Organise**, which also opens a file picker when clicked. They are copied to the `Inbox` folder, unless you already have the same file. Files you put there yourself are picked up too. With **File new books automatically when Quire is sure**, clear cases are filed at once.
 
 **Duplicates** lists identical files, probable copies, and books you have as both EPUB and PDF. The copy with notes and progress is suggested as the one to keep. The others go to `Archive`.
 
