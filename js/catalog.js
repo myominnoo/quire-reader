@@ -52,6 +52,7 @@ export async function lookup(rows, signal, tell) {
   async function save() { if (Object.keys(got).length) await keep(d => Object.assign(d.lookups, got)); }
   await save(); return todo.length;
 }
+export const found = path => memo.found[path];
 export const decline = rows => keep(d => { for (const r of rows) d.declined[r.path] = join(r.dir, r.name); });
 // What was found out about a book follows it to its new place.
 export const carry = moves => moves.some(m => memo.found[m.from]) ? keep(d => { for (const m of moves) if (d.found[m.from]) d.found[m.to] = d.found[m.from]; }) : null;

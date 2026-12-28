@@ -28,6 +28,7 @@ export async function mount(handle) {
   merge(vault.data, waiting); if (Object.keys(waiting).length) await flush();
   await keepCopy();
 }
+export const unsaved = () => Object.keys(waiting).length > 0;
 export async function unmount() { await flush(); root = null; vault.on = false; vault.data = fresh(); await store.setKv('vault'); }
 
 // Reads the file afresh, changes it and writes it, so two windows cannot undo each other's work.

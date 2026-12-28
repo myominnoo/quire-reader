@@ -10,7 +10,7 @@ export function save(name, value) {
   localStorage[KEY[name]] = JSON.stringify(value); localStorage[TIMES] = JSON.stringify({ ...times(), [name]: Date.now() });
   dirty.add(name); clearTimeout(timer); timer = setTimeout(push, 1500);
 }
-async function push() {
+export async function push() {
   if (!vault.on || !dirty.size) return; const names = [...dirty]; dirty.clear();
   try { await edit(FILE, d => ({ ...d, ...Object.fromEntries(names.map(n => [n, { at: times()[n] || 0, value: get(n) }])) })); }
   catch (e) { console.warn(e); }

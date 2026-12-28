@@ -104,7 +104,7 @@ export function initFolder({ addFiles, toast, changed, listed, openId, arrived }
   function draw() {
     const n = books().length;
     status(!folder ? 'Choose the folder where you keep your books. Your notes and reading places are saved there too.' : `${n} book${n === 1 ? '' : 's'}`);
-    $('#rescan').hidden = $('#forget').hidden = !folder; $('#pick-dir span').textContent = folder ? 'Change' : 'Choose folder'; $('#pick-dir use').setAttribute('href', folder ? '#i-folder-pen' : '#i-folder-open');
+    $('#rescan').hidden = $('#forget').hidden = !folder; $('#folder').classList.toggle('bare', !folder); $('#pick-dir span').hidden = !!folder; for (const k of ['title', 'aria-label']) $('#pick-dir').setAttribute(k, folder ? 'Choose another folder' : 'Choose folder'); $('#pick-dir use').setAttribute('href', folder ? '#i-folder-pen' : '#i-folder-open');
     listed();
   }
   const fileOf = async path => (await fileAt(folder.handle, path)).getFile();
@@ -194,10 +194,16 @@ export function initFolder({ addFiles, toast, changed, listed, openId, arrived }
   };
   document.querySelectorAll('[data-dir]').forEach(b => b.onclick = pick);
   $('#rescan').onclick = async () => { if (!folder?.handle) return pick(); try { if (await allowed()) await scanAgain(false); } catch (e) { toast(e.message); } };
+  // Forget: a clean start for this browser. What is in the folder is saved first and then left alone.
   $('#forget').onclick = async () => {
-    if (!await ask({ title: `Forget “${folder.name}”?`, text: 'Its books leave your library. Nothing in the folder is changed: your notes, reading places and settings stay in it, and come back when you choose it again.', yes: 'Forget', icon: 'folder-x' })) return;
-    scan++; working = false; await vault.unmount(); folder = null; live.clear(); await keep(); draw(); changed();
+    const n = (await store.list()).length, notes = (await store.allNotes()).some(x => !x.deleted), lost = n || notes ? ` ${n ? many(n) : 'Some notes'}${n && notes ? ', and some notes,' : ''} kept only in this browser will be deleted for good.${native() ? ' To keep them, choose Cancel and move them into the folder in Organise.' : ''}` : '';
+    if (!await ask({ title: `Forget “${folder.name}” and reset Quire?`, text: `This clears everything Quire keeps in this browser: the folder, settings, AI connection, API keys, covers and the offline copy.${lost} Nothing in the folder is changed.${folder.handle ? ' Choose it again to get your books, notes, reading places and settings back.' : ''}`, yes: 'Forget and reset', icon: 'folder-x' })) return;
+    try {
+      await prefs.push(); await vault.flush(); if (vault.unsaved()) return toast('Your last reading place could not be saved in the folder, so nothing was cleared. Try again.');
+      scan++; await vault.unmount(); await store.wipe(); location.replace(location.pathname);
+    } catch (e) { console.error(e); toast(e.message); }
   };
+  const many = n => n === 1 ? 'One book' : `${n} books`;
   const loaded = (async () => {
     folder = await store.kv('folder') || null; await vault.preview(); index = new Map((folder?.files || []).map(f => [f.path, f]));
     if (folder?.handle && await granted(folder.handle)) { try { await mount(); setTimeout(scanAgain, 600); } catch (e) { toast(e.name === 'NotFoundError' ? 'Your books folder has moved or was deleted. Choose it again.' : e.message); } }

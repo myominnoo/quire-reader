@@ -5,7 +5,8 @@ import { flip } from './motion.js';
 import { ask } from './dialog.js';
 import * as prefs from './prefs.js';
 import { entry } from './vault.js';
-import { subject } from './dewey.js';
+import { subject, isDewey } from './dewey.js';
+import { pickFolder } from './picker.js';
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text || '' });
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
@@ -27,7 +28,7 @@ function drawn(title, author) {
 // A small cover for lists.
 export const small = (f, url) => { const d = el('span', 'mini'); if (url) { const i = el('img'); i.alt = ''; i.src = url; d.append(i); } else d.innerHTML = `<svg aria-hidden="true"><use href="#i-${/\.pdf$/i.test(f.path) ? 'file-text' : 'book-text'}"/></svg>`; return d; };
 
-export function initLibrary({ folder, savedNotes, openId, openNote, toast, organise }) {
+export function initLibrary({ folder, savedNotes, openId, openNote, toast, organise, edit }) {
   const view = { place: 'all', status: 'all', sort: 'recent', q: '' };
   const SORTS = ['recent', 'title', 'author', 'subject'], sorted = v => { if (SORTS.includes(v)) view.sort = v; }; sorted(prefs.get('sort'));
   prefs.on('sort', v => { sorted(v); draw(); });
@@ -71,15 +72,35 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast, organ
     document.querySelectorAll('#side-nav [data-place]').forEach(b => b.setAttribute('aria-current', b.dataset.place === now));
     $('#folder-dirs').replaceChildren(...places().map(p => {
       const li = el('li'), b = el('button'); b.innerHTML = `<svg><use href="#i-folder${p === view.place ? '-open' : ''}"/></svg>`;
-      b.append(el('span', '', p.slice(4, -1) || folder.name())); b.setAttribute('aria-current', p === view.place);
+      b.append(el('span', '', p.slice(4, -1) || folder.name())); b.title = p.slice(4, -1) || folder.name(); if (p !== 'dir:') target(b, () => p.slice(4, -1)); b.setAttribute('aria-current', p === view.place);
       if (p !== 'dir:') b.classList.add('sub');
       b.onclick = () => go({ place: p, status: 'all' }); li.append(b); return li;
     }));
-    document.querySelectorAll('[data-status]').forEach(b => b.setAttribute('aria-pressed', b.dataset.status === view.status));
+    fade(); document.querySelectorAll('[data-status]').forEach(b => b.setAttribute('aria-pressed', b.dataset.status === view.status));
     $('#status').hidden = view.place === 'notes' || view.place === 'organise'; $('#org-tabs').hidden = view.place !== 'organise'; $('#sort').value = view.sort;
   }
   // "my" becomes "Burmese", so that a search finds it.
   let tongues; function tongue(code) { if (!code) return ''; try { return (tongues ??= new Intl.DisplayNames('en', { type: 'language' })).of(code) || ''; } catch { return ''; } }
+  // The folder list fades out where more of it is hidden.
+  const strip = $('#folder-scroll'), fade = () => { strip.classList.toggle('up', strip.scrollTop > 4); strip.classList.toggle('down', strip.scrollHeight - strip.scrollTop - strip.clientHeight > 4); };
+  strip.addEventListener('scroll', fade, { passive: true }); new ResizeObserver(fade).observe(strip); new ResizeObserver(fade).observe($('#folder-dirs'));
+
+  /* A cover can be dragged on to a folder in the sidebar */
+  let held = null;
+  function target(b, where) {
+    b.ondragover = e => { if (!held) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; b.classList.add('over'); };
+    b.ondragleave = e => { if (!b.contains(e.relatedTarget)) b.classList.remove('over'); };
+    b.ondrop = e => { if (!held) return; e.preventDefault(); const f = held; b.classList.remove('over'); const d = where(); if (d) organise().file(f, d); else setTimeout(() => choose($('#folder h2'), f), 60); };
+  }
+  const choose = (anchor, f) => pickFolder(anchor, { folders: folder.dirs(), current: f.path.split('/').slice(0, -1).join('/'), onPick: async d => { if (await folder.ready()) organise().file(f, d); } });
+  target($('#drop-other'), () => null);
+  function lift(li, b) {
+    li.draggable = true;
+    li.ondragstart = e => { held = b.file; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-quire', b.path); const c = li.querySelector('.cover'), r = c.getBoundingClientRect(); e.dataTransfer.setDragImage(c, Math.min(e.clientX - r.left, r.width), Math.max(0, Math.min(e.clientY - r.top, r.height)));
+      // The page may change only once the drag has begun.
+      setTimeout(() => { li.classList.add('held'); $('#library').classList.add('dragging'); $('#drop-other').hidden = false; }); };
+    li.ondragend = () => { held = null; li.classList.remove('held'); $('#library').classList.remove('dragging'); setTimeout(() => { $('#drop-other').hidden = true; }, 80); document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); };
+  }
   const has = (q, ...texts) => texts.join(' ').toLowerCase().includes(q);
   function draw() {
     sidebar();
@@ -97,7 +118,7 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast, organ
   function tile(b) {
     const li = el('li'), open = el('button', 'open'); let cover; li.dataset.key = b.key;
     if (b.cover) {
-      cover = el('span', 'cover'); const img = el('img'); img.alt = ''; img.loading = 'lazy'; img.src = picture(b.key, b.cover);
+      cover = el('span', 'cover'); const img = el('img'); img.alt = ''; img.loading = 'lazy'; img.draggable = false; img.src = picture(b.key, b.cover);
       img.onerror = () => cover.replaceWith(drawn(b.title, b.author)); cover.append(img);
     } else cover = drawn(b.title, b.author);
     const kind = KINDS[b.type];
@@ -111,7 +132,10 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast, organ
       const del = el('button', 'del g'); del.innerHTML = '<svg><use href="#i-trash-2"/></svg>'; del.title = 'Remove from library'; del.setAttribute('aria-label', `Remove ${b.title} from the library`);
       del.onclick = () => remove(b); li.append(del);
     } else if (folder.root()) {
-      const put = el('button', 'del g'); put.innerHTML = '<svg><use href="#i-archive"/></svg>'; put.title = 'Archive'; put.setAttribute('aria-label', `Archive ${b.title}`);
+      const put = el('button', 'del g'); put.innerHTML = '<svg><use href="#i-archive"/></svg>';
+      const change = el('button', 'del pen g'); change.innerHTML = '<svg><use href="#i-pencil"/></svg>'; change.title = 'Edit name and subject'; change.setAttribute('aria-label', `Edit ${b.title}`); change.onclick = () => edit(b.file); li.append(change);
+      const home = b.path.includes('/') ? b.path.split('/')[0] : '', tag = el('button', 'tag'); tag.innerHTML = '<svg aria-hidden="true"><use href="#i-tag"/></svg>'; tag.append(el('span', '', isDewey(home) ? home : home || 'No subject')); tag.title = 'Change subject'; tag.setAttribute('aria-label', `Subject of ${b.title}: ${home || 'none'}. Change`); tag.setAttribute('aria-haspopup', 'listbox'); tag.onclick = () => choose(tag, b.file); li.append(tag); lift(li, b);
+      put.title = 'Archive'; put.setAttribute('aria-label', `Archive ${b.title}`);
       put.onclick = async () => { if (await ask({ title: `Archive “${b.title}”?`, text: 'The file moves to the Archive folder with its notes, and leaves your library. You can restore it in Organise.', yes: 'Archive', icon: 'archive' })) { if (await folder.ready()) organise().archive([b.file]); } }; li.append(put);
     }
     return li;

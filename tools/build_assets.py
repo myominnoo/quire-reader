@@ -40,6 +40,7 @@ CH = [
 <p>Once Quire has loaded for the first time it works without a connection. Install it from the browser menu to give it its own window and icon.</p>
 <figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" role="img" aria-label="Five books on a shelf"><path fill="#2b1f33" d="M40 20h26v84H40z"/><path fill="#e8683f" d="M70 34h20v70H70z"/><path fill="#8b7a96" d="M94 14h30v90H94z"/><path fill="#c9a24a" d="M128 40h18v64h-18z"/><path fill="#4d6b63" d="M156 30l24-7 22 77-24 7z"/><path fill="#6d6175" d="M20 104h280v5H20z"/></svg></figure>'''),
  ('Organising books', '''<p>Organise in the sidebar suggests a name and a subject folder for each book. Check the list, change what you like, then choose <em>Rename and file</em>. Your notes and reading place move with the book, and History can undo any change.</p>
+<p>To change one book, use the pencil on its cover, or drag the cover on to a folder in the sidebar.</p>
 <p>Drop new books on the window and they wait in the Inbox. Duplicates shows copies side by side, so you can keep one and archive the rest. Quire never deletes a book.</p>
 <h2 id="dewey">Dewey numbers</h2><p>Folders start with a Dewey number, as shelves do in most public libraries. Each digit narrows the subject: 600 is technology, 610 is medicine and 616 is diseases. <em>About Dewey numbers</em> lists them all.</p>'''),
 ]

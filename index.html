@@ -67,6 +67,8 @@
     <symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11"/></symbol>
     <symbol id="i-list-checks" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
     <symbol id="i-wand-sparkles" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
   </defs>
 </svg>
 
@@ -90,18 +92,18 @@
     <button data-place="organise"><svg><use href="#i-wand-sparkles"/></svg>Organise<b id="org-count" hidden></b></button>
     <section id="folder" aria-label="Books folder">
       <h2>Books folder</h2>
-      <ul id="folder-dirs"></ul>
-      <p id="folder-info" role="status"></p>
-      <div class="row"><button id="rescan" hidden><svg><use href="#i-refresh-cw"/></svg>Rescan</button><button id="pick-dir" data-dir><svg><use href="#i-folder-open"/></svg><span>Choose folder</span></button><button id="forget" hidden><svg><use href="#i-folder-x"/></svg>Forget</button></div>
+      <div id="folder-scroll"><ul id="folder-dirs"></ul></div>
+      <button id="drop-other" hidden><svg><use href="#i-tag"/></svg><span>Another subject…</span></button>
+      <div class="row"><p id="folder-info" role="status"></p><button id="rescan" aria-label="Rescan the folder" title="Rescan the folder" hidden><svg><use href="#i-refresh-cw"/></svg></button><button id="pick-dir" data-dir><svg><use href="#i-folder-open"/></svg><span>Choose folder</span></button><button id="forget" aria-label="Forget this folder and reset Quire" title="Forget this folder and reset Quire" hidden><svg><use href="#i-folder-x"/></svg></button></div>
     </section>
-    <footer><p id="ai-line" hidden><span></span></p><button class="keys-open" data-keys><svg><use href="#i-keyboard"/></svg>Keyboard shortcuts</button><button id="install" class="quiet" hidden><svg><use href="#i-download"/></svg>Install app</button></footer>
+    <button id="install" class="quiet" hidden><svg><use href="#i-download"/></svg>Install app</button>
   </nav>
   <div id="tools">
     <button id="b-menu" class="g" aria-label="Library menu" title="Library menu" aria-controls="side-nav" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
     <div id="status" class="g cap" role="group" aria-label="Show"><button data-status="all">All</button><button data-status="reading">Reading</button><button data-status="done">Finished</button></div>
     <div id="org-tabs" class="g cap" role="group" aria-label="Organise" hidden><button data-org="review"><svg><use href="#i-list-checks"/></svg><span>To review</span></button><button data-org="twins"><svg><use href="#i-files"/></svg><span>Duplicates</span></button><button data-org="archived"><svg><use href="#i-archive"/></svg><span>Archive</span></button><button data-org="past"><svg><use href="#i-history"/></svg><span>History</span></button></div>
     <label id="find-box" class="g firm cap"><svg><use href="#i-search"/></svg><input id="find" type="search" aria-label="Search books and notes" placeholder="Books and notes"></label>
-    <div class="g cap"><button data-light aria-label="Change light" title="Change light: Day, Sepia, Night"><svg class="l-light"><use href="#i-sun"/></svg><svg class="l-sepia"><use href="#i-sunset"/></svg><svg class="l-dark"><use href="#i-moon"/></svg></button>
+    <div class="g cap"><p id="ai-line" role="status" hidden><svg aria-hidden="true"><use href="#i-sparkles"/></svg><span></span></p><button class="keys-open" data-keys aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg><use href="#i-keyboard"/></svg></button><button data-light aria-label="Change light" title="Change light: Day, Sepia, Night"><svg class="l-light"><use href="#i-sun"/></svg><svg class="l-sepia"><use href="#i-sunset"/></svg><svg class="l-dark"><use href="#i-moon"/></svg></button>
       <label class="pick" title="Sort books"><svg><use href="#i-arrow-up-down"/></svg><select id="sort" aria-label="Sort books"><option value="recent">Recently read</option><option value="title">Title</option><option value="author">Author</option><option value="subject">Subject</option></select></label></div>
     <button id="add" class="g" data-pick aria-label="Add book" title="Add books"><svg><use href="#i-plus"/></svg></button>
   </div>
@@ -216,6 +218,16 @@
   <div class="head"><h2 id="keys-title">Keyboard shortcuts</h2><button id="keys-close" aria-label="Close" title="Close"><svg><use href="#i-x"/></svg></button></div>
   <div id="keys-list" tabindex="0" role="group" aria-labelledby="keys-title"></div>
 </dialog>
+<dialog id="edit" aria-labelledby="edit-title"><form id="edit-form">
+  <div class="head"><h2 id="edit-title">Edit book</h2><button type="button" id="edit-close" aria-label="Close" title="Close"><svg><use href="#i-x"/></svg></button></div>
+  <label>Title <input id="edit-name" autocomplete="off" spellcheck="false"></label>
+  <label>Author <input id="edit-author" autocomplete="off" spellcheck="false" placeholder="Not known"></label>
+  <div class="field"><span id="edit-dir-name">Dewey subject</span><button type="button" id="edit-dir" class="choice" aria-haspopup="listbox" aria-expanded="false" aria-describedby="edit-dir-name"><svg><use href="#i-tag"/></svg><span></span><svg><use href="#i-chevron-down"/></svg></button></div>
+  <div class="field ai"><button type="button" id="edit-ai" class="quiet"><svg><use href="#i-sparkles"/></svg><span>Suggest with AI</span></button><small id="edit-ai-note"></small></div>
+  <p id="edit-say" role="status" hidden></p>
+  <p class="file">Will be saved as <b id="edit-file"></b></p>
+  <div class="ends"><button type="button" id="edit-no" class="quiet">Cancel</button><button id="edit-save" class="solid">Save</button></div>
+</form></dialog>
 <dialog id="dewey" aria-labelledby="dewey-title">
   <div class="head"><h2 id="dewey-title">About Dewey numbers</h2><button id="dewey-close" aria-label="Close" title="Close"><svg><use href="#i-x"/></svg></button></div>
   <div id="dewey-body" tabindex="0" role="group" aria-labelledby="dewey-title">
@@ -237,7 +249,7 @@
   <div><button id="ask-no" class="quiet"></button><button id="ask-yes" class="solid"></button></div>
 </section></dialog>
 <div id="drop" hidden>Drop to add to your library</div>
-<p id="toast" role="status" hidden></p>
+<div id="toast" role="status" hidden><span></span><button hidden></button></div>
 <input id="file" type="file" accept=".epub,.pdf,.mobi,.azw,.azw3,.fb2,.djvu,.cbz,.cbr,application/epub+zip,application/pdf" multiple hidden>
 <input id="dir" type="file" webkitdirectory hidden>
 </body>

@@ -18,6 +18,8 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/shelf.js`: finds a book in the folder or in the browser
 - `js/store.js`: IndexedDB, for browsers without folder access
 - `js/organise.js`: the Organise page
+- `js/edit.js`: the Edit book dialog
+- `js/picker.js`: the searchable subject list
 - `js/catalog.js`: suggestions, Open Library, AI cataloguing, duplicates
 - `js/names.js`: works out author and title from a file
 - `js/dewey.js`: Dewey numbers and their explanation
@@ -107,7 +109,9 @@ Small models often do not know ASD-STE100 by name, so Quire sends them the rules
 
 Copy or sync the folder, and it all goes with it. The browser keeps only what cannot go there: permission to use the folder, the app itself for offline use, small copies of the covers and details, the address of your AI, and API keys, which are never written to the folder. Clearing the browser's data loses no books, notes or places.
 
-New files are noticed while Quire is open. **Rescan** looks at once. If an older version of Quire kept copies of your books in the browser, it offers to move them into the folder.
+The **Forget** button in the sidebar does that for you: it clears everything Quire keeps in the browser and starts again. The folder is not changed. Choose it again to get everything back.
+
+New files are noticed while Quire is open. The rescan button in the sidebar looks at once. If an older version of Quire kept copies of your books in the browser, it offers to move them into the folder.
 
 Safari, Firefox and phones cannot write to a folder. There, Quire keeps a copy of each book you open, and your place, in the browser.
 
@@ -121,6 +125,14 @@ Safari, Firefox and phones cannot write to a folder. There, Quire keeps a copy o
 - Books in a Dewey folder stay there unless you tick **Also check books that already have a Dewey folder**.
 - **Needs you** marks a guess that is not safe. These start unticked.
 - For books that still have gaps, an AI can read the first pages. A model on your computer is used unless you pick another; before anything goes online, Quire says how much and to whom. A title or author counts only if it appears in the book, and a subject only if it is a real Dewey number. It also adds the year, language and a one-line summary, which the library's search uses.
+
+You can also change one book from the library:
+
+- **By hand**: the pencil on a cover opens its title, author and subject. The label under the cover changes only the subject.
+- **With AI**: **Suggest with AI** in the same dialog fills in what it can prove from the book, for you to check.
+- **By dragging**: drag a cover on to a folder in the sidebar, or on to **Another subject…** to choose from the whole Dewey list.
+
+The list can be searched by number, name or an everyday word, such as `heart` or `cooking`. Type a number and a name, such as `616 Diseases`, to make a new folder. The message after each change has an **Undo** button.
 
 **Inbox**: drop books on the window and they are copied to the `Inbox` folder, unless you already have the same file. Files you put there yourself are picked up too. With **File new books automatically when Quire is sure**, clear cases are filed at once.
 

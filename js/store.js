@@ -33,3 +33,11 @@ export const allNotes = () => run(['notes'], 'readonly', t => t.objectStore('not
 export const dropNotes = ids => run(['notes'], 'readwrite', t => { const s = t.objectStore('notes'); ids.forEach(id => s.delete(id)); });
 export const kv = key => run(['kv'], 'readonly', t => t.objectStore('kv').get(key));
 export const setKv = (key, value) => run(['kv'], 'readwrite', t => { value === undefined ? t.objectStore('kv').delete(key) : t.objectStore('kv').put(value, key); });
+// Removes everything Quire keeps in this browser. Other sites' and apps' data at the same address is left alone.
+export async function wipe() {
+  if (db) { (await db.catch(() => null))?.close(); db = null; }
+  await new Promise((ok, no) => { const r = indexedDB.deleteDatabase('quire'); r.onsuccess = ok; r.onerror = () => no(r.error); r.onblocked = () => no(new Error('Close Quire’s other tabs, then try again.')); });
+  for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (k.startsWith('quire')) s.removeItem(k);
+  if (self.caches) for (const k of await caches.keys()) if (k.startsWith('quire-')) await caches.delete(k);
+  const here = new URL('./', location.href).href; for (const r of await navigator.serviceWorker?.getRegistrations().catch(() => []) || []) if (r.scope === here) await r.unregister();
+}

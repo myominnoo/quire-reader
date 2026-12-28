@@ -10,6 +10,7 @@ import { initLibrary } from './library.js';
 import { initNotes } from './annotate.js';
 import { initChat } from './chat.js';
 import { initOrganise } from './organise.js';
+import { initEdit } from './edit.js';
 import { swap, shift, glide } from './motion.js';
 import { mac, mod, named, shortcuts } from './shortcuts.js';
 import { initBridge, sharePage, sync } from './bridge.js';
@@ -32,7 +33,11 @@ const reader = viewer($('#stage'));
 let book, bookId, back, wanted, opening = 0, started = false;
 
 let tt;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 5000); }
+// act: an optional { label, run } shown as a button, such as Undo.
+function toast(msg, act) {
+  const t = $('#toast'), b = t.querySelector('button'); t.querySelector('span').textContent = msg; b.hidden = !act; if (act) { b.textContent = act.label; b.onclick = () => { t.hidden = true; act.run(); }; }
+  t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, act ? 9000 : 5000);
+}
 
 /* Settings */
 for (const [k, [name, stack]] of Object.entries(FACES)) {
@@ -302,16 +307,17 @@ let chosen = null, pt;
 const chapterName = () => $('#chapter').textContent;
 const folder = initFolder({ addFiles, toast, arrived: list => organise.arrive(list.map(f => f.path)), openId: id => location.hash = id, listed: () => { organise.count(); library.refresh().catch(fail); }, changed: async () => { await moveNotes(); await notes.load(); if (!book) { await library.refresh(); if (!$('#organise').hidden) organise.draw(); } } });
 shelf.use(folder);
-const library = initLibrary({ folder, toast, organise: () => organise, openId: id => location.hash = id, savedNotes: () => notes.all(), openNote: (id, note) => { wanted = { book: id, note }; location.hash = id; } });
+const library = initLibrary({ folder, toast, organise: () => organise, edit: f => edit.open(f).catch(e => { console.error(e); toast(e.message); }), openId: id => location.hash = id, savedNotes: () => notes.all(), openNote: (id, note) => { wanted = { book: id, note }; location.hash = id; } });
 const notes = initNotes({
   folder, reader, toast, jump, sync: () => sync(), markers: () => settings.margin === 'on', reveal: () => { if (!roomy()) side(); }, current: () => ({ id: bookId, book }), ask: a => { panel(); chat.open(a); },
   picked: a => { chosen = a; if (a) { panel(); $('#toast').hidden = true; } share(); },
 });
 const chat = initChat({
-  toast, show: () => side('ask'), online: s => { $('#ai-line').hidden = !s; $('#ai-line span').textContent = s ? `${s} connected` : ''; },
+  toast, show: () => side('ask'), online: s => { $('#ai-line').hidden = !s; $('#ai-line span').textContent = s ? s.split(' (')[0] : ''; $('#ai-line').title = s ? `${s} connected` : ''; },
   addNote: (a, text) => notes.addNote(a, text),
   context: a => ({ at: a, quote: a.quote, title: book.title, author: book.author, chapter: chapterName(), passage: reader.passage(a.s, a.i) }),
 });
+const edit = initEdit({ folder, toast, organise: () => organise });
 const organise = initOrganise({ folder, chat, toast, picture: f => library.face(f), openPath: f => folder.open(f).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); }) });
 function share() {
   clearTimeout(pt);
@@ -388,4 +394,4 @@ navigator.serviceWorker?.register('sw.js').catch(console.error);
 navigator.serviceWorker?.ready.then(r => setTimeout(() => r.active?.postMessage('keep-pdf'), 4000));
 
 showSettings(); library.refresh().catch(fail); route(); started = true;
-glide($('#status'), '[aria-pressed=true]'); glide($('#side-tabs>div'), '[aria-pressed=true]'); glide($('#side-nav'), '[aria-current=true]');
+glide($('#status'), '[aria-pressed=true]'); glide($('#side-tabs>div'), '[aria-pressed=true]'); glide($('#side-nav'), '[data-place][aria-current=true]'); glide($('#folder-scroll'), '[aria-current=true]');

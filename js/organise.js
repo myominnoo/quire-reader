@@ -4,9 +4,11 @@ import { run, undo, history, notesOf } from './mover.js';
 import { entry } from './vault.js';
 import * as prefs from './prefs.js';
 import { nameOf, dirOf, stemOf, join, fold } from './disk.js';
-import { DIVISIONS, CLASSES, GENERAL, isDewey, explain } from './dewey.js';
-import { safe, guess } from './names.js';
+import { GENERAL, isDewey, explain, folderFor } from './dewey.js';
+import { pickFolder } from './picker.js';
+import { safe, guess, fileName } from './names.js';
 import { ARCHIVE, INBOX } from './folder.js';
+import { BOOK } from './book.js';
 import { flip, glide } from './motion.js';
 import { ask } from './dialog.js';
 const $ = s => document.querySelector(s);
@@ -28,24 +30,49 @@ export function initOrganise({ folder, chat, toast, picture, openPath }) {
     catch (e) { if (e.name !== 'AbortError') { console.error(e); toast(e.message); } }
     finally { job = null; if (shown()) await draw(); else state(); }
   }
+  // Quick work is over before its progress would be worth showing.
+  let slow = 0;
   function state(text, stop) {
-    if (text) { $('#org-say').textContent = text; bar.classList.add('busy'); $('#org-do').hidden = true; $('#org-stop').hidden = !stop; bar.hidden = false; return; }
+    if (text) { $('#org-say').textContent = text; bar.classList.add('busy'); $('#org-do').hidden = true; $('#org-stop').hidden = !stop; if (bar.hidden) slow ||= setTimeout(() => { bar.hidden = false; }, 350); return; }
+    clearTimeout(slow); slow = 0;
     bar.classList.remove('busy'); $('#org-stop').hidden = true; const n = tab === 'review' && shown() ? rows.filter(r => r.tick).length : 0;
     bar.hidden = !n; if (n) { $('#org-say').textContent = `${many(n, 'book')} ticked`; $('#org-do').hidden = false; }
   }
   $('#org-stop').onclick = () => job?.abort();
   $('#org-do').onclick = () => { const list = rows.filter(r => r.tick); if (list.length) apply(list, 'file'); };
 
-  async function move(kind, jobs, signalText = 'Moving') {
+  async function move(kind, jobs, signalText = 'Moving', told) {
     const { batch, done, failed } = await run(root(), kind, jobs, (n, of) => state(`${signalText} ${n} of ${of}…`));
     await catalog.carry(done); groups = null; await folder.moved(done.map(m => [m.from, m.to]));
     const left = done.filter(m => m.error).length;
-    toast(failed.length ? `${many(failed.length, 'book')} could not be moved: ${failed[0].error} See History.` : left ? `${many(left, 'book')} moved without ${left === 1 ? 'its' : 'their'} notes. See History.` : kind === 'archive' ? `Archived ${many(done.length, 'book')}. You can restore ${done.length === 1 ? 'it' : 'them'} at any time.` : kind === 'restore' ? `Restored ${many(done.length, 'book')}.` : kind === 'auto' ? `Filed ${many(done.length, 'new book')}. You can undo this in History.` : `${many(done.length, 'book')} renamed or moved. You can undo this in History.`);
+    if (told && done.length && !left) toast(told, { label: 'Undo', run: () => back(batch) }); else toast(failed.length ? `${many(failed.length, 'book')} could not be moved: ${failed[0].error} See History.` : left ? `${many(left, 'book')} moved without ${left === 1 ? 'its' : 'their'} notes. See History.` : kind === 'archive' ? `Archived ${many(done.length, 'book')}. You can restore ${done.length === 1 ? 'it' : 'them'} at any time.` : kind === 'restore' ? `Restored ${many(done.length, 'book')}.` : kind === 'auto' ? `Filed ${many(done.length, 'new book')}. You can undo this in History.` : `${many(done.length, 'book')} renamed or moved. You can undo this in History.`);
     return batch;
   }
   const apply = (list, kind) => work('Moving…', () => move(kind, list.map(r => ({ file: r.f, to: join(r.dir, r.name), set: details(r) }))), false);
   // A name the reader changed says more than the details it was made from.
   function details(r) { if (r.name === r.first) return r.set; const g = guess(r.name); return { ...r.set, title: g.title, author: g.author }; }
+
+  /* One book, changed from the library */
+  const clash = (to, path) => folder.all().some(x => x.path !== path && fold(x.path) === fold(to));
+  const change = (f, to, set, told) => work('Saving…', () => move('edit', [{ file: f, to, set }], 'Moving', told), false);
+  // The subject number follows the folder, unless a finer number that belongs there is known.
+  const number = (dir, ...known) => { const top = dir.split('/')[0]; return isDewey(top) ? known.find(n => n && folderFor(n, folder.dirs().map(d => d.split('/')[0])) === top) || top.slice(0, 3) : ''; };
+  async function file(f, dir) {
+    if (dirOf(f.path) === dir) return toast(`It is already in ${dir}.`); const to = join(dir, nameOf(f.path));
+    if (clash(to, f.path)) return toast(`${dir} already has a book with this name. Look in Duplicates.`);
+    await change(f, to, { ddc: number(dir, entry(f.path)?.ddc) }, `Moved to ${dir}.`);
+  }
+  // Asks an AI about one book. Gives { title, author, ddc, dir, summary }, each only if it could be checked, or null when the reader says no.
+  async function fill(f, signal) {
+    if (!model) await find(); if (!model) throw new Error('No AI was found. Start Llama, Ollama or LM Studio.'); if (!catalog.loaded()) await catalog.load();
+    if ((model.cloud || model.agent) && !await consent(1)) return null; let bad;
+    await catalog.catalogue([{ path: f.path, f }], folder, async (m, o) => { try { return await chat.complete(model, m, o); } catch (e) { bad = e; throw e; } }, model.name || model.id.split('/').pop(), signal, () => {});
+    signal.throwIfAborted(); const got = catalog.found(f.path); if (!got || got.failed) throw new Error(bad?.message || 'The AI’s answer could not be used. Try again, or choose another model.');
+    return { ...got, dir: got.ddc ? folderFor(got.ddc, folder.dirs().map(d => d.split('/')[0])) : '' };
+  }
+  const consent = n => ask({ title: `Send ${many(n, 'book')} to ${chat.owner(model)}?`, text: 'The file name and up to 3,500 characters from the first pages of each book are sent. This may count towards your plan or cost money. A model on this computer keeps them here.', yes: 'Send', icon: 'sparkles' });
+  // Which AI would be used, in words; empty when there is none.
+  async function helperName() { if (!model) await find(); return model ? `${model.name || model.id.split('/').pop()}, ${model.cloud || model.agent ? `online through ${chat.owner(model)}` : 'on this computer'}` : ''; }
 
   /* To review */
   function suggest() {
@@ -63,21 +90,20 @@ export function initOrganise({ folder, chat, toast, picture, openPath }) {
   function check() {
     return work('Checking your books…', async (signal, tell) => { looked = true; const all = suggest(); if (opt.online) await catalog.lookup(all, signal, (n, of) => tell(`Looking up ${n} of ${of} on Open Library…`)); });
   }
-  function choices(sel, r) {
-    if (sel.options.length > 1) return; const dirs = folder.dirs(), group = (label, list) => { const g = el('optgroup'); g.label = label; g.append(...list.map(d => new Option(d, d, false, d === r.dir))); return g; };
-    const mine = new Set([...dirs, r.dir].filter(Boolean)); sel.replaceChildren(group('Your folders', [...mine].sort()), ...DIVISIONS.map((list, c) => group(`${c}00 ${CLASSES[c]}`, list.filter(d => !mine.has(d) && !dirs.some(x => x.slice(0, 4) === d.slice(0, 4))))).filter(g => g.children.length)); sel.value = r.dir;
-  }
   function row(r) {
     const li = el('li', 'job'); li.dataset.id = r.path; const ext = r.path.slice(stemOf(r.path).length), what = r.f.title || nameOf(r.path);
     const tick = el('label', 'check'), box = el('input'); box.type = 'checkbox'; box.checked = r.tick; box.setAttribute('aria-label', `Rename or move ${what}`); box.onchange = () => remember(r, { tick: box.checked }); tick.append(box);
     const name = el('textarea'); name.rows = 1; name.value = stemOf(r.name); name.spellcheck = false; name.setAttribute('aria-label', `New name for ${what}`);
     name.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } };
     name.onchange = () => { const t = safe(name.value) || stemOf(r.first); name.value = t; remember(r, { name: t + ext, tick: true }); box.checked = true; };
-    const dir = el('select'); dir.setAttribute('aria-label', `Folder for ${what}`); dir.append(new Option(r.dir || 'Top of the folder', r.dir)); dir.onpointerdown = dir.onfocus = () => choices(dir, r);
-    dir.onchange = () => { remember(r, { dir: dir.value, tick: true }); box.checked = true; };
+    const dir = button('choice', 'tag', r.dir || 'Top of the folder', () => pickFolder(dir, { folders: folder.dirs(), current: r.dir, onPick: d => { dir.querySelector('span').textContent = d; remember(r, { dir: d, tick: true }); box.checked = true; } }));
+    dir.setAttribute('aria-label', `Folder for ${what}: ${r.dir || 'top of the folder'}`); dir.setAttribute('aria-haspopup', 'listbox'); dir.insertAdjacentHTML('beforeend', icon('chevron-down'));
     const mid = el('div', 'mid'), was = el('p', 'was'), now = el('div', 'to'); was.append(el('span', '', 'Now'), r.path); now.append(name, dir); mid.append(now, was);
     if (r.doubt || r.from.length) { const p = el('p', 'why'); if (r.doubt) { const b = el('b', 'needs', 'Needs you'); p.append(b, `${r.doubt}. `); } if (r.from.length) p.append(`From ${r.from.join(', ')}.`); mid.append(p); }
-    const end = el('div', 'end'); if (!r.f.shut) end.append(button('', 'book-open', '', () => openPath(r.f), `Open ${what}`));
+    const end = el('div', 'end'); if (!r.f.shut && BOOK.test(r.path)) end.append(button('', 'sparkles', '', () => work(`Reading ${what}…`, async signal => {
+      const got = await fill(r.f, signal); if (!got) return; const t = got.title || r.set.title, a = got.author || r.set.author; Object.assign(r.set, { title: t, author: a, ...got.ddc && { ddc: got.ddc } }); remember(r, { ...(got.title || got.author) && { name: fileName(a, t, ext.toLowerCase()) }, ...got.dir && { dir: got.dir }, tick: true });
+    }), `Suggest a name and folder for ${what} with AI`));
+    if (!r.f.shut) end.append(button('', 'book-open', '', () => openPath(r.f), `Open ${what}`));
     end.append(button('', 'x', '', async () => { await catalog.decline([r]); edits.delete(r.path); draw(); toast('Quire will not suggest that again.'); }, `Do not suggest this for ${what}`));
     li.append(tick, picture(r.f), mid, end); return li;
   }
@@ -97,8 +123,9 @@ export function initOrganise({ folder, chat, toast, picture, openPath }) {
   const nothing = (i, text) => { const p = el('p', 'nothing'); p.innerHTML = icon(i); p.append(text); return p; };
 
   /* AI for the gaps. A model on this computer unless the reader picks another. */
-  let models = null, finding = false;
-  async function find() { if (finding) return; finding = true; models = await chat.models().catch(() => []); finding = false; if (!models.includes(model)) model = models.find(m => m.id === model?.id && m.base === model?.base) || chat.local(); if (shown() && tab === 'review' && !job) draw(); }
+  let models = null;
+  let looking = null; const find = () => looking ??= seek().finally(() => { looking = null; });
+  async function seek() { models = await chat.models().catch(() => []); if (!models.includes(model)) model = models.find(m => m.id === model?.id && m.base === model?.base) || chat.local(); if (shown() && tab === 'review' && !job) draw(); }
   function helper(gaps) {
     const box = el('section', 'help'), h = el('h3', '', `${many(gaps.length, 'book')} ${gaps.length === 1 ? 'has' : 'have'} gaps`), line = el('div', 'acts'); box.append(h);
     if (!models) { box.append(el('p', '', 'Looking for an AI on this computer…')); find(); return box; }
@@ -108,7 +135,7 @@ export function initOrganise({ folder, chat, toast, picture, openPath }) {
     for (const [server, list] of Map.groupBy(models, m => m.server)) { const g = el('optgroup'); g.label = server; g.append(...list.map(m => new Option(m.name || m.id.split('/').pop(), models.indexOf(m)))); pick.append(g); }
     pick.value = model ? models.indexOf(model) : ''; pick.onchange = () => { model = models[pick.value]; draw(); };
     const go = button('solid', 'sparkles', `Fill ${many(gaps.length, 'gap')} with AI`, async () => {
-      if (far && !await ask({ title: `Send ${many(gaps.length, 'book')} to ${chat.owner(model)}?`, text: `The file name and up to 3,500 characters from the first pages of each book are sent. This may count towards your plan or cost money. A model on this computer keeps them here.`, yes: 'Send', icon: 'sparkles' })) return;
+      if (far && !await consent(gaps.length)) return;
       const by = model.name || model.id.split('/').pop();
       work('Reading the first pages…', async (signal, tell) => { const n = await catalog.catalogue(gaps, folder, (m, o) => chat.complete(model, m, o), by, signal, (n, of, r) => tell(`Reading ${n} of ${of}: ${r.title || nameOf(r.path)}`)); toast(n ? `Filled in what could be checked for ${many(n, 'book')}.` : 'The AI gave no answer that could be used.'); });
     }); go.disabled = !model; line.append(pick, go); return box;
@@ -153,7 +180,7 @@ export function initOrganise({ folder, chat, toast, picture, openPath }) {
   }
 
   /* History */
-  const KIND = { file: ['folder-pen', 'Renamed or moved'], auto: ['wand-sparkles', 'Filed from the Inbox'], archive: ['archive', 'Archived'], restore: ['archive-restore', 'Restored'] };
+  const KIND = { file: ['folder-pen', 'Renamed or moved'], auto: ['wand-sparkles', 'Filed from the Inbox'], archive: ['archive', 'Archived'], edit: ['pencil', 'Edited'], restore: ['archive-restore', 'Restored'] };
   const back = (b, one) => work('Putting books back…', async () => {
     const { done, failed } = await undo(root(), b.id, one, (n, of) => state(`Putting back ${n} of ${of}…`)); groups = null; await catalog.carry(done.map(m => ({ from: m.to, to: m.from }))); await folder.moved(done.map(m => [m.to, m.from]));
     toast(failed.length ? `${many(failed.length, 'book')} could not be put back: ${failed[0].error}` : `Put back ${many(done.length, 'book')}.`);
@@ -197,5 +224,5 @@ export function initOrganise({ folder, chat, toast, picture, openPath }) {
     });
     const left = paths.length - filed; if (!shown() && left) toast(`${many(left, 'new book')} in the Inbox. Check ${left === 1 ? 'it' : 'them'} in Organise.`);
   }
-  return { draw, count, arrive, archive, tab: t => { tab = t; }, close: () => { page.hidden = true; if (!job) state(); } };
+  return { draw, count, arrive, archive, file, fill, clash, helper: helperName, change: (f, to, set, ddc) => { const moved = dirOf(to) !== dirOf(f.path); return change(f, to, { ...set, ...moved && { ddc: number(dirOf(to), ddc, entry(f.path)?.ddc) } }, moved ? `Saved in ${dirOf(to)}.` : 'Saved.'); }, tab: t => { tab = t; }, close: () => { page.hidden = true; if (!job) state(); } };
 }
