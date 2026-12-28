@@ -1,5 +1,5 @@
 // Optional link to tools/quire_bridge.py on this computer: syncs notes and shares the open page with local AI tools.
-import * as store from './store.js';
+import * as shelf from './shelf.js';
 const loopback = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 export const bridge = { on: false, url: localStorage.quireBridge || (loopback ? location.origin : 'http://localhost:8321') };
 let app, busy, again;
@@ -24,7 +24,7 @@ export async function sync() {
   if (!bridge.on || !app) return;
   if (busy) { again = true; return busy; }
   busy = (async () => {
-    const books = (await store.list()).map(({ id, title, author }) => ({ id, title, author }));
+    const books = (await shelf.list()).map(({ id, title, author }) => ({ id, title, author }));
     let taken = [];
     for (let round = 0; round < 3; round++) {
       const book = app.book(), notes = book && app.snapshot();

@@ -12,7 +12,17 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/view.js`: picks the right page view for the open book
 - `js/reader.js`: the EPUB page: pagination, navigation, reading position
 - `js/pages.js`: the PDF page: one or two pages, zoom, text selection
-- `js/store.js`: IndexedDB storage
+- `js/vault.js`: what Quire keeps in the books folder, under `.quire`
+- `js/prefs.js`: settings, in the folder with a copy in the browser
+- `js/disk.js`: safe reading, writing and moving of files
+- `js/shelf.js`: finds a book in the folder or in the browser
+- `js/store.js`: IndexedDB, for browsers without folder access
+- `js/organise.js`: the Organise page
+- `js/catalog.js`: suggestions, Open Library, AI cataloguing, duplicates
+- `js/names.js`: works out author and title from a file
+- `js/dewey.js`: Dewey numbers and their explanation
+- `js/mover.js`: renames, moves, history and undo
+- `js/plain.js`: writing styles for AI answers
 - `js/app.js`: reading screen and settings
 - `js/library.js`: library screen, covers, search, notes from every book
 - `js/folder.js`: folder scanning
@@ -68,17 +78,71 @@ While a book is open, the text size keys change the book instead of the browser'
 
 The button at the top right opens a side panel with **Notes** and **Ask AI**. It sits beside the page on a wide window and over it on a narrow one. Notes on the current page come first, then the rest of the book. A small marker at the page's edge also opens a note; turn markers off under **Aa**. **Notes** in the library lists the notes of every book on your shelf, and the search box searches them.
 
-Highlights and notes are saved as Markdown files in the folder you choose, one per book, named after the book: `Emma.epub` or `Emma.pdf` gets `Emma.md` beside it. Books added from elsewhere get their file at the top of that folder. The first highlight asks for a folder if there is none. Nothing is saved in the browser, and the book's file is never changed.
+Highlights and notes are saved as Markdown files in the folder you choose, one per book, named after the book: `Emma.epub` or `Emma.pdf` gets `Emma.md` beside it. The first highlight asks for a folder if there is none. The book's contents are never changed.
 
 Each entry has the quotation, your note, chapter, page, percentage and location: an EPUB CFI, or the page of a PDF. Pages are the PDF's own; in an EPUB they are the publisher's print numbers when it has them, otherwise an estimate of 1,800 characters per page. You can edit the notes in any text editor; leave the `<!-- quire` lines alone, and put your own text below the last line. If a file with that name already exists and is not Quire's, or belongs to the EPUB when this is the PDF, Quire uses `Emma (Quire notes).md`. A file it cannot read is left unchanged.
 
 Saving needs Chrome or Edge on a computer; Safari, Firefox and phones cannot write to a folder. While the bridge is connected it keeps a copy of the notes in `~/.quire/bridge.sqlite3` for AI tools.
 
-In Ask AI, the settings button opens the model, prompts and connection. **Prompts** holds the general system prompt and one for each button. Changes are kept in this browser.
+In Ask AI, the settings button opens the model, prompts and connection. **Prompts** holds the general system prompt and one for each button. 
+
+**Writing style**, in the same settings, changes how English answers are written. You can use one or both:
+
+- **Plain English**: common words, the main point first, under 25 words in a sentence.
+- **Simplified Technical English**: the main principles of ASD-STE100, such as one idea in a sentence, 20 words at most, active voice, simple tenses and one meaning for each word.
+
+Small models often do not know ASD-STE100 by name, so Quire sends them the rules in its own words, with an example. It then measures the answer for long sentences, contractions, compound tenses and wordy phrases. If it finds any, it asks once for a rewrite and keeps the better version. It does not check the standard's own dictionary, so the result follows the principles but is not certified. The standard is available from [asd-ste100.org](https://www.asd-ste100.org/).
 
 ## Folders
 
-**Choose folder** in the sidebar shows every EPUB and PDF in a folder and its subfolders, with covers, beside the books you added yourself. An icon under each cover shows its format. Opening one keeps a copy in the browser. After adding files to the folder, use **Rescan**. Chrome and Edge remember the folder between visits; other browsers ask for it again before opening a book that is not yet on the shelf.
+**Choose folder** in the sidebar shows every EPUB and PDF in a folder and its subfolders, with covers. An icon under each cover shows its format. In Chrome and Edge on a computer, books are opened where they are, and everything Quire knows stays in the folder:
+
+| In the folder | What it holds |
+|---|---|
+| `Emma.md`, beside `Emma.epub` | Highlights and notes |
+| `.quire/library.json` | Reading places, progress, author, subject, year, language, summary |
+| `.quire/history.json` | Every rename and move, for undo |
+| `.quire/review.json` | Open Library answers, AI suggestions, suggestions you turned down |
+| `.quire/settings.json` | Page settings, prompts, writing style, sorting |
+
+Copy or sync the folder, and it all goes with it. The browser keeps only what cannot go there: permission to use the folder, the app itself for offline use, small copies of the covers and details, the address of your AI, and API keys, which are never written to the folder. Clearing the browser's data loses no books, notes or places.
+
+New files are noticed while Quire is open. **Rescan** looks at once. If an older version of Quire kept copies of your books in the browser, it offers to move them into the folder.
+
+Safari, Firefox and phones cannot write to a folder. There, Quire keeps a copy of each book you open, and your place, in the browser.
+
+## Organise
+
+**Organise** in the sidebar names books, files them by subject, finds duplicates and keeps an archive. It needs Chrome or Edge on a computer. Nothing moves until you say so, no file is ever replaced or deleted, and every change can be undone.
+
+**To review** suggests a name, `Author - Title`, and a folder for each book. Press **Check my books**, change anything you like, then **Rename and file** the ticked ones. A book's notes, reading place and its mark in `library-status.json`, if you have that file, move with it.
+
+- Suggestions come from the file's name, the details inside it and [Open Library](https://openlibrary.org). Only the title is sent there, and you can turn that off.
+- Books in a Dewey folder stay there unless you tick **Also check books that already have a Dewey folder**.
+- **Needs you** marks a guess that is not safe. These start unticked.
+- For books that still have gaps, an AI can read the first pages. A model on your computer is used unless you pick another; before anything goes online, Quire says how much and to whom. A title or author counts only if it appears in the book, and a subject only if it is a real Dewey number. It also adds the year, language and a one-line summary, which the library's search uses.
+
+**Inbox**: drop books on the window and they are copied to the `Inbox` folder, unless you already have the same file. Files you put there yourself are picked up too. With **File new books automatically when Quire is sure**, clear cases are filed at once.
+
+**Duplicates** lists identical files, probable copies, and books you have as both EPUB and PDF. The copy with notes and progress is suggested as the one to keep. The others go to `Archive`.
+
+**Archive** holds books that are out of the library but still in your folder, with **Restore** for each. **History** lists every change, with **Undo** for one book or a whole step.
+
+MOBI, AZW3, FB2, DjVu, CBZ and CBR files can be named and filed, but not opened. A scanned PDF has no text for an AI to read.
+
+### Dewey numbers
+
+The Dewey Decimal system gives each subject a number. There are ten classes, each with ten divisions, and each digit narrows the subject: 600 is technology, 610 medicine, 616 diseases.
+
+| | | | |
+|---|---|---|---|
+| 000 | General works | 500 | Science |
+| 100 | Philosophy and psychology | 600 | Technology |
+| 200 | Religion | 700 | Arts and recreation |
+| 300 | Social sciences | 800 | Literature |
+| 400 | Language | 900 | History and geography |
+
+Quire looks for your own folder with the same three digits, then the same two, and otherwise suggests the division's folder. Statistics has its own folder, `519`, and so do Burmese books, `495`. Unknown subjects go to `000 General`. **About Dewey numbers** in Organise explains this and lists every division. Dewey is a trademark of OCLC, which is not connected with Quire.
 
 ## Claude and ChatGPT
 

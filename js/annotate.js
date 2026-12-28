@@ -1,5 +1,6 @@
 // Highlights and notes: the small bar beside a sentence, the markers on the page, and the Notes panel.
 import * as store from './store.js';
+import * as shelf from './shelf.js';
 import { COLORS } from './reader.js';
 import { noteFiles } from './notefile.js';
 import { markdown } from './export.js';
@@ -36,7 +37,7 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
   // The saved notes of a book; from the browser only while an older version's notes still wait to be moved.
   async function peek(id, book) {
     source = await folder.access();
-    return source === 'granted' ? files.load(id, book).finally(async () => { if (current().id === id) saved = (await store.get(id))?.notesFile || ''; }) : (await store.notes(id)).filter(n => !n.deleted);
+    return source === 'granted' ? files.load(id, book).finally(async () => { if (current().id === id) saved = (await shelf.get(id))?.notesFile || ''; }) : (await store.notes(id)).filter(n => !n.deleted);
   }
   function prompt() {
     const ask = source === 'prompt' ? `Allow access to “${folder.name()}” to show and save your notes.` : source === 'none' && notes.length ? 'Choose a folder to keep your notes as Markdown files.' : '';
@@ -68,7 +69,7 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
     const { id, book } = current();
     try {
       const next = await files.update(id, book, edit);
-      if (current().id === id) { notes = next; saved = (await store.get(id))?.notesFile || ''; paint(); list(); }
+      if (current().id === id) { notes = next; saved = (await shelf.get(id))?.notesFile || ''; paint(); list(); }
       return true;
     } catch (e) {
       console.error(e);

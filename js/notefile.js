@@ -1,11 +1,12 @@
 // Keeps each book's highlights and notes in a Markdown file in the reader's own folder, named after the book's own file.
 // The file is the only saved copy. Every change reads it afresh, so edits made in another app are kept.
 import * as store from './store.js';
+import * as shelf from './shelf.js';
 import { markdown, HEAD, INTRO, LOST, REST, unescape } from './export.js';
 import { COLORS } from './reader.js';
 import { BOOK } from './book.js';
 
-const owner = text => { try { return JSON.parse(text.match(/^\ufeff?<!-- quire-notes (\{.*\}) -->/)?.[1] || 'null'); } catch { return null; } };
+export const owner = text => { try { return JSON.parse(text.match(/^\ufeff?<!-- quire-notes (\{.*\}) -->/)?.[1] || 'null'); } catch { return null; } };
 
 // Returns the notes, plus any text the reader wrote around them, which is moved to the end instead of being lost.
 export function parse(text, book) {
@@ -39,7 +40,7 @@ export function noteFiles(folder) {
   }
   // The notes file for a book. A file of that name which is not Quire's is never touched; another name is used.
   async function target(id, book) {
-    const rec = await store.get(id), stem = (await folder.path(id, rec, book)).replace(BOOK, '');
+    const rec = await shelf.get(id), stem = (await folder.path(id, rec, book)).replace(BOOK, '');
     const names = [stem + '.md', `${stem} (Quire notes).md`, ...[2, 3, 4, 5].map(n => `${stem} (Quire notes ${n}).md`)];
     for (const path of new Set([rec?.notesFile, ...names].filter(Boolean))) {
       const h = await at(path);
@@ -63,9 +64,9 @@ export function noteFiles(folder) {
       const text = await markdown(book, next, { id, tail: now.tail }), h = await at(now.path, true), w = await h.createWritable();
       try { await w.write(text); await w.close(); } catch (e) { await w.abort().catch(() => {}); throw e; }
       now.time = (await h.getFile()).lastModified;
-      const rec = await store.get(id); if (rec && rec.notesFile !== now.path) await store.patch(id, { notesFile: now.path });
+      const rec = await shelf.get(id); if (rec && rec.notesFile !== now.path) await shelf.patch(id, { notesFile: now.path });
     }
-    else if (now.text.trim()) { const rec = await store.get(id); if (rec && rec.notesFile !== now.path) await store.patch(id, { notesFile: now.path }); }
+    else if (now.text.trim()) { const rec = await shelf.get(id); if (rec && rec.notesFile !== now.path) await shelf.patch(id, { notesFile: now.path }); }
     stamps.set(id, now.time); return next || now.notes;
   });
   // Moves notes that older versions kept in the browser, and removes them there once they are safely in the file.
@@ -82,7 +83,7 @@ export function noteFiles(folder) {
   // Every book's notes, for the library. Reads only; a file that is missing or damaged is skipped.
   async function all() {
     const open = await folder.access() === 'granted', old = (await store.allNotes()).filter(n => !n.deleted), out = [];
-    for (const r of await store.list()) {
+    for (const r of await shelf.list()) {
       let notes = old.filter(n => n.book === r.id);
       if (open && r.notesFile) try {
         const h = await at(r.notesFile), text = h ? await (await h.getFile()).text() : '';

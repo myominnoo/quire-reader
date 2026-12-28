@@ -58,6 +58,15 @@
     <symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4"/><path d="M2 12h20"/><path d="m6 8-4 4 4 4"/></symbol>
     <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6"/><path d="M8 11h6"/></symbol>
     <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M8 11h6"/></symbol>
+    <symbol id="i-archive-restore" viewBox="0 0 24 24"><path d="M12 13v8"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="m9 16 3-3 3 3"/><rect x="2" y="3" width="20" height="5" rx="1"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+    <symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
+    <symbol id="i-circle-question-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-files" viewBox="0 0 24 24"><path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/><path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z"/><path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11"/></symbol>
+    <symbol id="i-list-checks" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+    <symbol id="i-wand-sparkles" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></symbol>
   </defs>
 </svg>
 
@@ -65,18 +74,20 @@
   <div id="shelf-scroll">
     <section id="empty" hidden>
       <h2>Your library is empty</h2>
-      <p>Choose the folder where you keep your EPUBs and PDFs, or add one file. You can also drop a book anywhere on this page. Books stay on this device and open without a connection.</p>
+      <p>Choose the folder where you keep your EPUBs and PDFs, or add one file. You can also drop a book anywhere on this page. With a folder, your books, notes and reading places all stay in it.</p>
       <div><button class="solid" data-dir><svg><use href="#i-folder-open"/></svg>Choose folder</button><button class="quiet" data-pick><svg><use href="#i-file-plus"/></svg>Add book</button><button id="sample" class="quiet"><svg><use href="#i-book-open"/></svg>Open the short guide</button></div>
     </section>
     <ul id="shelf"></ul>
     <p id="none" class="soft" role="status" hidden></p>
     <section id="all-notes" hidden></section>
+    <section id="organise" aria-label="Organise" hidden><h2>Organise</h2><div id="org-body"></div></section>
   </div>
   <nav id="side-nav" class="g" aria-label="Library">
     <h1>Quire</h1>
     <button data-place="all"><svg><use href="#i-library"/></svg>All books</button>
     <button data-place="reading"><svg><use href="#i-book-open"/></svg>Reading now</button>
     <button data-place="notes"><svg><use href="#i-notebook-pen"/></svg>Notes</button>
+    <button data-place="organise"><svg><use href="#i-wand-sparkles"/></svg>Organise<b id="org-count" hidden></b></button>
     <section id="folder" aria-label="Books folder">
       <h2>Books folder</h2>
       <ul id="folder-dirs"></ul>
@@ -88,11 +99,13 @@
   <div id="tools">
     <button id="b-menu" class="g" aria-label="Library menu" title="Library menu" aria-controls="side-nav" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
     <div id="status" class="g cap" role="group" aria-label="Show"><button data-status="all">All</button><button data-status="reading">Reading</button><button data-status="done">Finished</button></div>
+    <div id="org-tabs" class="g cap" role="group" aria-label="Organise" hidden><button data-org="review"><svg><use href="#i-list-checks"/></svg><span>To review</span></button><button data-org="twins"><svg><use href="#i-files"/></svg><span>Duplicates</span></button><button data-org="archived"><svg><use href="#i-archive"/></svg><span>Archive</span></button><button data-org="past"><svg><use href="#i-history"/></svg><span>History</span></button></div>
     <label id="find-box" class="g firm cap"><svg><use href="#i-search"/></svg><input id="find" type="search" aria-label="Search books and notes" placeholder="Books and notes"></label>
     <div class="g cap"><button data-light aria-label="Change light" title="Change light: Day, Sepia, Night"><svg class="l-light"><use href="#i-sun"/></svg><svg class="l-sepia"><use href="#i-sunset"/></svg><svg class="l-dark"><use href="#i-moon"/></svg></button>
-      <label class="pick" title="Sort books"><svg><use href="#i-arrow-up-down"/></svg><select id="sort" aria-label="Sort books"><option value="recent">Recently read</option><option value="title">Title</option><option value="author">Author</option></select></label></div>
-    <button id="add" class="g" data-pick aria-label="Add book" title="Add an EPUB or PDF"><svg><use href="#i-plus"/></svg></button>
+      <label class="pick" title="Sort books"><svg><use href="#i-arrow-up-down"/></svg><select id="sort" aria-label="Sort books"><option value="recent">Recently read</option><option value="title">Title</option><option value="author">Author</option><option value="subject">Subject</option></select></label></div>
+    <button id="add" class="g" data-pick aria-label="Add book" title="Add books"><svg><use href="#i-plus"/></svg></button>
   </div>
+  <div id="org-bar" class="g firm" role="status" hidden><span id="org-say"></span><button id="org-stop" class="quiet" hidden><svg><use href="#i-square"/></svg>Stop</button><button id="org-do" class="solid"><svg><use href="#i-folder-pen"/></svg>Rename and file</button></div>
 </main>
 
 <main id="reader" hidden>
@@ -174,6 +187,11 @@
         <div id="key-list"></div>
         <label class="check"><input id="key-keep" type="checkbox"> Remember keys in this browser</label>
         <p>A key is sent only to its own service. When you choose Claude Code, Codex or an online model, your question goes to that company with the sentence, its paragraph, the book’s title, author and chapter, and the chat so far. Local models keep all of this on your computer.</p>
+        <h3>Writing style</h3>
+        <p>How answers in English are written. You can use both. Quire gives the rules to the AI, so the AI does not need to know them by name. It then checks the answer and asks once for a simpler one if needed.</p>
+        <label class="check"><input type="checkbox" data-style="plain"> Plain English</label>
+        <label class="check"><input type="checkbox" data-style="ste"> Simplified Technical English</label>
+        <p>The second follows the main principles of ASD-STE100: one idea in a sentence, 20 words at most, active voice, simple tenses, and one meaning for each word. It does not check the standard’s own dictionary, so it is not certified. Read the standard at <a href="https://www.asd-ste100.org/" target="_blank" rel="noopener noreferrer">asd-ste100.org</a>.</p>
         <h3>Prompts</h3>
         <p>General is the system prompt for every question. Each of the others is what its button asks. The sentence and its paragraph are always sent. Clear a box to use the original.</p>
         <div id="prompt-list"></div>
@@ -198,6 +216,21 @@
   <div class="head"><h2 id="keys-title">Keyboard shortcuts</h2><button id="keys-close" aria-label="Close" title="Close"><svg><use href="#i-x"/></svg></button></div>
   <div id="keys-list" tabindex="0" role="group" aria-labelledby="keys-title"></div>
 </dialog>
+<dialog id="dewey" aria-labelledby="dewey-title">
+  <div class="head"><h2 id="dewey-title">About Dewey numbers</h2><button id="dewey-close" aria-label="Close" title="Close"><svg><use href="#i-x"/></svg></button></div>
+  <div id="dewey-body" tabindex="0" role="group" aria-labelledby="dewey-title">
+    <p>The Dewey Decimal system gives every subject a number, so books on the same subject stand together. Most public libraries use it. Quire uses the number at the start of a folder’s name.</p>
+    <h3>How a number works</h3>
+    <p>Each digit narrows the subject.</p>
+    <ol class="steps"><li><b>600</b><span>Technology, one of ten main classes</span></li><li><b>610</b><span>Medicine, a division of it</span></li><li><b>616</b><span>Diseases, a section of medicine</span></li><li><b>616.8</b><span>Diseases of the nervous system. More digits after the point narrow it again</span></li></ol>
+    <h3>How Quire chooses a folder</h3>
+    <ul class="plain"><li>It looks for your own folder with the same three digits, then the same first two. A book numbered 616 goes to your <b>610 Medicine</b> folder.</li><li>If you have none, it suggests the division’s folder. The folder is made only when you file a book in it.</li><li>Statistics has its own number, <b>519</b>, inside Mathematics. A Burmese title goes to <b>495 Burmese</b>, inside Other languages.</li><li>A book whose subject is not known goes to <b>000 General</b> until you decide.</li></ul>
+    <p>A number follows the book’s main subject, not how good or how hard it is. Some books fit two places. Choose the one where you would look first.</p>
+    <h3>The ten classes</h3>
+    <div id="dewey-classes"></div>
+    <p class="small">Dewey and Dewey Decimal Classification are trademarks of OCLC. Quire is not connected with OCLC, and the names above are Quire’s own short labels.</p>
+  </div>
+</dialog>
 <dialog id="ask" aria-labelledby="ask-title" aria-describedby="ask-text"><section>
   <h2 id="ask-title"></h2>
   <p id="ask-text"></p>
@@ -205,7 +238,7 @@
 </section></dialog>
 <div id="drop" hidden>Drop to add to your library</div>
 <p id="toast" role="status" hidden></p>
-<input id="file" type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden>
+<input id="file" type="file" accept=".epub,.pdf,.mobi,.azw,.azw3,.fb2,.djvu,.cbz,.cbr,application/epub+zip,application/pdf" multiple hidden>
 <input id="dir" type="file" webkitdirectory hidden>
 </body>
 </html>

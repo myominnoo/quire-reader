@@ -2,10 +2,14 @@ import { openBook as open, MIME } from './book.js';
 import { viewer } from './view.js';
 import { ZOOM } from './pages.js';
 import * as store from './store.js';
+import * as shelf from './shelf.js';
+import * as prefs from './prefs.js';
+import { flush } from './vault.js';
 import { initFolder } from './folder.js';
 import { initLibrary } from './library.js';
 import { initNotes } from './annotate.js';
 import { initChat } from './chat.js';
+import { initOrganise } from './organise.js';
 import { swap, shift, glide } from './motion.js';
 import { mac, mod, named, shortcuts } from './shortcuts.js';
 import { initBridge, sharePage, sync } from './bridge.js';
@@ -20,7 +24,8 @@ const FACES = {
   verdana: ['Verdana', 'Verdana,Geneva,sans-serif'],
 };
 const settings = { theme: matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light', view: 'single', font: 'serif', size: 19, leading: 1.6, margin: 'on', fit: 'page', zoom: 1 };
-try { Object.assign(settings, JSON.parse(localStorage.quire || '{}')); } catch {}
+Object.assign(settings, prefs.get('reading', {}));
+prefs.on('reading', v => { Object.assign(settings, v); showSettings(); if (book) reader.apply(full()); });
 const full = () => ({ ...settings, stack: (FACES[settings.font] || FACES.serif)[1] });
 
 const reader = viewer($('#stage'));
@@ -47,7 +52,7 @@ function showSettings() {
 }
 function set(change) {
   Object.assign(settings, change);
-  localStorage.quire = JSON.stringify(settings);
+  prefs.save('reading', settings);
   showSettings();
   if (book) reader.apply(full());
 }
@@ -97,7 +102,7 @@ function side(tab, keep = true) {
     document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
   }
   if (box.hidden === !tab) change(); else shift([$('#stage'), $('#dock'), $('#need'), $('#mark')], change).then(() => { if (book) notes.place(); });
-  if (keep && roomy()) { settings.side = tab || ''; localStorage.quire = JSON.stringify(settings); }
+  if (keep && roomy()) { settings.side = tab || ''; prefs.save('reading', settings); }
   if (tab === 'notes') notes.list();
   if (!tab && had) $('#b-side').focus();
 }
@@ -117,15 +122,18 @@ async function openBook(id) {
     side(roomy() ? settings.side || '' : '', false);
   };
   try {
+    await folder.loaded; if (job !== opening) return;
+    if (shelf.pathOf(id) && !await folder.wake()) { if (job === opening) leave(); return; }
+    if (job !== opening) return;
     if ($('#library').hidden || !started) enter(); else await swap('open', enter, { from: () => library.cover(id), to: () => $('#stage') });
     if (job !== opening) return;
     const slow = setTimeout(() => { if (job === opening) $('#wait').hidden = false; }, 500);
     reader.addEventListener('moved', () => clearTimeout(slow), { once: true });
-    const [rec, blob] = await Promise.all([store.get(id), store.file(id)]);
-    if (!rec || !blob) throw new Error('That book is no longer on this device.');
-    const b = await open(blob, rec);
+    const [rec, blob] = await Promise.all([shelf.get(id), shelf.file(id)]);
+    if (!rec || !blob) throw new Error('That book is no longer in your library.');
+    const b = await open(blob, { name: rec.name });
     if (job !== opening) return b.close();
-    book?.close(); book = b; bookId = id; document.title = `${b.title} · Quire`; $('#title').textContent = b.title;
+    book?.close(); book = b; bookId = id; document.title = `${rec.title || b.title} · Quire`; $('#title').textContent = rec.title || b.title;
     $('#reader').classList.toggle('pdf', !!b.fixed); $('#toc-none').hidden = b.toc.length > 0;
     $('#toc').replaceChildren(...b.toc.map(t => {
       const li = document.createElement('li'), btn = document.createElement('button');
@@ -141,7 +149,7 @@ async function openBook(id) {
     if (job !== opening) return;
     await notes.load();
     if (sideTab() === 'ask') chat.link();
-    store.patch(id, { opened: Date.now() });
+    shelf.patch(id, { opened: Date.now() });
     if (wanted?.book === id) { const n = wanted.note; wanted = null; await notes.go(n); }
   } catch (e) { if (job === opening) { leave(); fail(e); } }
 }
@@ -154,12 +162,13 @@ function leave() {
   if (document.fullscreenElement) document.exitFullscreen();
   if (location.hash) history.replaceState(null, '', location.pathname);
   const show = () => { if (book || opening !== job) return; $('#reader').hidden = true; $('#library').hidden = false; reader.clear?.(); showSettings(); };
+  flush();
   library.refresh().then(() => library.ready(id)).catch(fail).then(() => { if (opening === job) return swap('close', show, { from: () => $('#stage'), to: () => library.cover(id) }); }).catch(fail);
 }
 let st;
 function save() {
   clearTimeout(st);
-  if (book && reader.shown === book) return store.patch(bookId, { pos: reader.position(), pct: reader.progress() });
+  if (book && reader.shown === book) return shelf.patch(bookId, { pos: reader.position(), pct: reader.progress() });
 }
 reader.addEventListener('loading', () => $('#stage').classList.add('busy'));
 reader.addEventListener('moved', () => {
@@ -225,7 +234,7 @@ track.onpointermove = e => {
   const r = track.getBoundingClientRect(); peek(Math.round(Math.max(0, Math.min(1, (e.clientX - r.left - KNOB / 2) / (r.width - KNOB))) * slider.max));
 };
 track.onpointerleave = () => { if (!browsing) unpeek(); };
-reader.addEventListener('counted', e => { scale(); if (book && reader.shown === book) store.patch(bookId, { count: e.detail }); });
+reader.addEventListener('counted', e => { scale(); if (book && reader.shown === book) shelf.patch(bookId, { count: e.detail }); });
 addEventListener('resize', scale);
 if (!document.fullscreenEnabled) $('#full').hidden = true;
 const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.();
@@ -245,7 +254,7 @@ function highlight() {
   if (document.querySelector('#colors [aria-pressed=true]')) return;
   (document.querySelector(`#colors [data-color="${settings.color}"]`) || $('#colors button')).click();
 }
-$('#colors').addEventListener('click', e => { const c = e.target.closest('[data-color]')?.dataset.color; if (c) { settings.color = c; localStorage.quire = JSON.stringify(settings); } });
+$('#colors').addEventListener('click', e => { const c = e.target.closest('[data-color]')?.dataset.color; if (c) { settings.color = c; prefs.save('reading', settings); } });
 
 function keys(e) {
   if (e.defaultPrevented || e.isComposing || $('#ask').open) return;
@@ -291,8 +300,9 @@ addEventListener('hashchange', route);
 /* Highlights, notes and AI */
 let chosen = null, pt;
 const chapterName = () => $('#chapter').textContent;
-const folder = initFolder({ addFiles, toast, openId: id => location.hash = id, listed: () => library.refresh().catch(fail), changed: async () => { await moveNotes(); await notes.load(); if (!book) await library.refresh(); } });
-const library = initLibrary({ folder, toast, openId: id => location.hash = id, savedNotes: () => notes.all(), openNote: (id, note) => { wanted = { book: id, note }; location.hash = id; } });
+const folder = initFolder({ addFiles, toast, arrived: list => organise.arrive(list.map(f => f.path)), openId: id => location.hash = id, listed: () => { organise.count(); library.refresh().catch(fail); }, changed: async () => { await moveNotes(); await notes.load(); if (!book) { await library.refresh(); if (!$('#organise').hidden) organise.draw(); } } });
+shelf.use(folder);
+const library = initLibrary({ folder, toast, organise: () => organise, openId: id => location.hash = id, savedNotes: () => notes.all(), openNote: (id, note) => { wanted = { book: id, note }; location.hash = id; } });
 const notes = initNotes({
   folder, reader, toast, jump, sync: () => sync(), markers: () => settings.margin === 'on', reveal: () => { if (!roomy()) side(); }, current: () => ({ id: bookId, book }), ask: a => { panel(); chat.open(a); },
   picked: a => { chosen = a; if (a) { panel(); $('#toast').hidden = true; } share(); },
@@ -302,6 +312,7 @@ const chat = initChat({
   addNote: (a, text) => notes.addNote(a, text),
   context: a => ({ at: a, quote: a.quote, title: book.title, author: book.author, chapter: chapterName(), passage: reader.passage(a.s, a.i) }),
 });
+const organise = initOrganise({ folder, chat, toast, picture: f => library.face(f), openPath: f => folder.open(f).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); }) });
 function share() {
   clearTimeout(pt);
   pt = setTimeout(() => { if (book && reader.shown === book) sharePage({ book_id: bookId, title: book.title, author: book.author, chapter: chapterName(), percent: Math.round(reader.progress() * 100), selected: chosen?.quote || null, page_text: reader.pageText() }); }, 500);
@@ -316,8 +327,8 @@ async function moveNotes() {
   await store.dropNotes(all.filter(n => n.deleted).map(n => n.id));
   for (const id of new Set(all.filter(n => !n.deleted).map(n => n.book))) {
     if (id === bookId) continue;
-    const blob = await store.file(id);
-    if (blob) try { const b = await open(blob, await store.get(id)); await notes.move(id, b); b.close(); } catch (e) { console.error(e); }
+    const blob = await shelf.file(id);
+    if (blob) try { const b = await open(blob, await shelf.get(id)); await notes.move(id, b); b.close(); } catch (e) { console.error(e); }
   }
   store.setKv('bridge');
 }
@@ -329,7 +340,15 @@ reader.addEventListener('moved', share);
 function pen() { reader.marking = !reader.marking; $('#pen').setAttribute('aria-pressed', reader.marking); if (reader.marking) toast('Tap a sentence to mark it. Swipe or use the arrows to turn pages.'); else notes.close(); }
 $('#pen').onclick = pen;
 /* Adding books */
-async function addFiles(files) {
+// With a folder, books are copied into its Inbox and wait in Organise. Without one, this browser keeps them.
+async function addFiles(files, { here, show } = {}) {
+  if (!here && folder.root()) {
+    const got = await folder.take(files), fresh = got.filter(g => !g.had).map(g => g.path), had = got.filter(g => g.had);
+    if (show && got.length === 1) return folder.open(folder.info(got[0].path));
+    if (fresh.length) { if (!book) library.go({ place: 'organise', status: 'all' }); organise.tab('review'); await organise.arrive(fresh); }
+    if (had.length) toast(had.length === 1 ? `You already have this book: ${had[0].path}` : `You already have ${had.length} of these books, so they were not copied.`);
+    return;
+  }
   let last, added = 0;
   for (const f of files) {
     try {
@@ -349,7 +368,7 @@ async function addFiles(files) {
 document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => $('#file').click());
 $('#file').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
 $('#sample').onclick = async () => {
-  try { const r = await fetch('books/quire-guide.epub'); if (!r.ok) throw 0; await addFiles([new File([await r.blob()], 'quire-guide.epub')]); }
+  try { const r = await fetch('books/quire-guide.epub'); if (!r.ok) throw 0; await addFiles([new File([await r.blob()], 'Quire - A Short Guide.epub')], { show: true }); }
   catch { toast('The guide could not be loaded. Check your connection and try again.'); }
 };
 let drag = 0;
@@ -360,7 +379,7 @@ addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); drag = 0; $('#drop').hidden = true; if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
 
 /* PWA */
-window.launchQueue?.setConsumer(async p => { if (p.files?.length) addFiles(await Promise.all(p.files.map(h => h.getFile()))); });
+window.launchQueue?.setConsumer(async p => { if (p.files?.length) { await folder.loaded; addFiles(await Promise.all(p.files.map(h => h.getFile())), { show: true }); } });
 let prompt;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $('#install').hidden = false; });
 $('#install').onclick = () => { prompt?.prompt(); $('#install').hidden = true; };
