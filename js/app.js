@@ -163,7 +163,7 @@ function mark(pos) { back = pos; $('#undo').hidden = false; }
 function jump(go) { mark(reader.position()); return go().catch(fail); }
 function leave() {
   const id = bookId; browsing = null; bubble.hidden = true; $('#stage').classList.remove('browsing'); save(); notes.close(); chat.reset(); const job = ++opening; reader.job++; panel(); book?.close(); book = bookId = null; reader.shown = null;
-  document.title = 'Quire';
+  document.title = 'Quire Reader';
   if (document.fullscreenElement) document.exitFullscreen();
   if (location.hash) history.replaceState(null, '', location.pathname);
   const show = () => { if (book || opening !== job) return; $('#reader').hidden = true; $('#library').hidden = false; reader.clear?.(); showSettings(); };

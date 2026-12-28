@@ -1,6 +1,6 @@
-# Quire
+# Quire Reader
 
-An installable, offline reader for EPUB and PDF. Plain HTML, CSS and JavaScript with no build step. The only library is Mozilla's PDF.js, included in `lib/` and loaded when a PDF is opened.
+Quire for short. An installable, offline reader for EPUB and PDF. Plain HTML, CSS and JavaScript with no build step. The only library is Mozilla's PDF.js, included in `lib/` and loaded when a PDF is opened.
 
 Run it locally with `python3 tools/quire_bridge.py`, then open http://localhost:8321.
 
