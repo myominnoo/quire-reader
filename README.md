@@ -2,74 +2,140 @@
 
 Quire for short. An installable, offline reader for EPUB and PDF. Plain HTML, CSS and JavaScript with no build step. The only library is Mozilla's PDF.js, included in `lib/` and loaded when a PDF is opened.
 
-<img src="docs/screenshots/library.webp" alt="The Quire library, with covers, progress and subject folders" width="100%">
+## Features
 
-## Screenshots
+The pictures show a sample library of public-domain titles, with made-up reading history.
 
-The books shown are a sample library of public-domain titles, and the reading history is made up.
+### Your library
 
-### Reading
+Point Quire at a folder of books and it shows every EPUB and PDF in it, with covers, progress and subjects. Books are opened where they are. Search covers titles, authors and your notes.
+
+- Reading status for each book: not started, reading or finished
+- Sort by recent, title, author or subject
+- Browse by subject folder
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/reading.webp" alt="A novel open on two pages" width="100%"><br>Two pages, like an open book</td>
-<td width="50%"><img src="docs/screenshots/turning.webp" alt="A page part of the way through turning" width="100%"><br>Pages turn like paper</td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/sepia.webp" alt="Sepia page with the page settings open" width="100%"><br>Sepia, with typeface and size</td>
-<td width="50%"><img src="docs/screenshots/night.webp" alt="A novel in Night mode" width="100%"><br>Night</td>
+<td width="50%"><img src="docs/screenshots/library.webp" alt="The library in Day light" width="100%"><br>The library in Day light</td>
+<td width="50%"><img src="docs/screenshots/library-night.webp" alt="The library in Night" width="100%"><br>The library in Night</td>
 </tr>
 </table>
 
-### Notes and AI
+### Reading
+
+One or two pages at a time, turned by button, key, swipe or tap. Your place is kept for every book.
+
+- Pages that turn like paper, or slide
+- Day, Sepia and Night
+- Typeface, size, line height and margins
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/notes.webp" alt="Coloured highlights with a notes panel beside the page" width="100%"><br>Highlights and notes, saved as Markdown beside the book</td>
-<td width="50%"><img src="docs/screenshots/sentence-tools.webp" alt="A small toolbar above a selected sentence" width="100%"><br>Highlight, note, ask or copy</td>
+<td width="50%"><img src="docs/screenshots/reading.webp" alt="A novel open on two pages" width="100%"><br>A novel open on two pages</td>
+<td width="50%"><img src="docs/screenshots/turning.webp" alt="A page part of the way through turning" width="100%"><br>A page part of the way through turning</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/ask-ai.webp" alt="The Ask AI panel explaining a sentence" width="100%"><br>Ask AI about a sentence, here with a local model</td>
-<td width="50%"><img src="docs/screenshots/notes-all.webp" alt="Notes from every book on one page" width="100%"><br>Notes from every book</td>
+<td width="50%"><img src="docs/screenshots/sepia.webp" alt="Sepia, with the page settings open" width="100%"><br>Sepia, with the page settings open</td>
+<td width="50%"><img src="docs/screenshots/night.webp" alt="The same pages in Night" width="100%"><br>The same pages in Night</td>
 </tr>
 </table>
 
 ### PDFs
 
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/pdf.webp" alt="A PDF open on two pages" width="100%"><br>PDFs, with zoom and two pages</td>
-<td width="50%"><img src="docs/screenshots/pdf-contents.webp" alt="The contents list of a PDF" width="100%"><br>Contents, taken from the file</td>
-</tr>
-</table>
+PDFs open in the same reader, with the same highlights, notes and Ask AI.
 
-### Reading time
+- Zoom from 100% to 500%
+- One or two pages, or one long scrolling column
+- Contents taken from the file
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/reading-time.webp" alt="Daily goal, streak and a calendar of reading days" width="100%"><br>Daily goal, streak and history</td>
-<td width="50%"><img src="docs/screenshots/focus.webp" alt="The focus timer running" width="100%"><br>Focus timer</td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/goals.webp" alt="Goal settings" width="100%"><br>Goals</td>
-<td width="50%"><img src="docs/screenshots/shortcuts.webp" alt="The list of keyboard shortcuts" width="100%"><br>Keyboard shortcuts</td>
+<td width="50%"><img src="docs/screenshots/pdf.webp" alt="A PDF open on two pages" width="100%"><br>A PDF open on two pages</td>
+<td width="50%"><img src="docs/screenshots/pdf-contents.webp" alt="The contents list of a PDF" width="100%"><br>The contents list of a PDF</td>
 </tr>
 </table>
 
-### Library
+### Highlights and notes
+
+Mark a sentence in one of four colours and write a note on it. Notes are saved as a Markdown file beside the book, so you can open them in any text editor.
+
+- Notes beside the page as you read
+- Notes from every book in one place
+- Page and location kept with each note
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/library-night.webp" alt="The library in Night mode" width="100%"><br>The library at night</td>
-<td width="50%"><img src="docs/screenshots/organise.webp" alt="The Organise page with suggested names and folders" width="100%"><br>Suggested names and Dewey folders</td>
+<td width="50%"><img src="docs/screenshots/sentence-tools.webp" alt="The toolbar above a selected sentence" width="100%"><br>The toolbar above a selected sentence</td>
+<td width="50%"><img src="docs/screenshots/notes.webp" alt="Highlights with the notes panel beside the page" width="100%"><br>Highlights with the notes panel beside the page</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/notes-all.webp" alt="Notes from every book" width="100%"><br>Notes from every book</td>
 </tr>
 </table>
 
-### On a phone
+### Ask AI
+
+Select a sentence and ask for an explanation, a simpler version, its context or a definition. Nothing goes online unless you choose an online model.
+
+- A local model: Llama, llama.cpp, Ollama or LM Studio
+- Claude or ChatGPT with your own API key
+- Claude Code or Codex, if installed on your computer
+
+<img src="docs/screenshots/ask-ai.webp" alt="Ask AI explaining a sentence, answered by a local model" width="70%">
+
+### Dictionary
+
+Select a word and press **Look up** to open it in an online dictionary. MyOrdbok, for English and Burmese, is set to begin with, and you can use another.
+
+<img src="docs/screenshots/look-up.webp" alt="Look up, in the toolbar above a selected word" width="70%">
+
+### Reading time and goals
+
+Quire counts the time you spend reading and keeps it in your books folder. Nothing is sent anywhere.
+
+- A daily goal, reading days and a streak
+- A calendar of the last weeks, and time for each book
+- A focus timer with breaks
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/reading-time.webp" alt="Daily goal, streak and calendar" width="100%"><br>Daily goal, streak and calendar</td>
+<td width="50%"><img src="docs/screenshots/goals.webp" alt="Goal settings" width="100%"><br>Goal settings</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/focus.webp" alt="The focus timer" width="100%"><br>The focus timer</td>
+</tr>
+</table>
+
+### Organise
+
+Suggests a tidy name and a Dewey subject folder for each book. Nothing moves until you say so, and every change can be undone.
+
+- Drop new books in to add them
+- Finds duplicates
+- An archive you can restore from
+
+<img src="docs/screenshots/organise.webp" alt="Suggested names and folders" width="70%">
+
+### Screen lock
+
+Hides every control and ignores stray taps, while pages still turn. Hold to unlock.
+
+<img src="docs/screenshots/lock.webp" alt="The locked screen, with the unlock button" width="70%">
+
+### Keyboard shortcuts
+
+Nearly everything has a key, on Mac and Windows.
+
+<img src="docs/screenshots/shortcuts.webp" alt="The list of keyboard shortcuts" width="70%">
+
+### Phones and offline
+
+Quire can be installed as an app and works without a connection. Phones, Safari and Firefox cannot use a books folder, so books are added one at a time and kept in the browser. Highlights and notes need Chrome or Edge on a computer.
 
 <p>
 <img src="docs/screenshots/phone-reading.webp" alt="Reading on a phone" width="32%">
-<img src="docs/screenshots/phone-night.webp" alt="Night mode on a phone" width="32%">
+<img src="docs/screenshots/phone-night.webp" alt="Night on a phone" width="32%">
 <img src="docs/screenshots/phone-time.webp" alt="Reading time on a phone" width="32%">
 </p>
 
