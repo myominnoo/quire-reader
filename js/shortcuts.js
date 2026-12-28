@@ -14,7 +14,7 @@ const LIST = [
   ]],
   ['Panels', [['Contents', 'T'], ['Notes', 'N'], ['Ask AI', 'A'], ['Close', 'Esc']]],
   ['Sentences', [
-    ['Pen on or off', 'M'], ['Highlight the selection', 'H'], ['Write a note on it', 'N'], ['Ask AI about it', 'A'], ['Copy it', 'Mod+C'],
+    ['Pen on or off', 'M'], ['Highlight the selection', 'H'], ['Write a note on it', 'N'], ['Ask AI about it', 'A'], ['Look up a word', 'D'], ['Copy it', 'Mod+C'],
   ]],
   ['Library', [['Search', 'Mod+F', '/'], ['Add a book', 'Mod+O']]],
   ['Anywhere', [['Settings', 'Mod+,'], ['Show this list', 'Mod+/', '?']]],

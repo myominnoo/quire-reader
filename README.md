@@ -22,6 +22,7 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/organise.js`: the Organise page
 - `js/edit.js`: the Edit book dialog
 - `js/steps.js`: the minus and plus buttons beside sliders
+- `js/lookup.js`: opens a selected word in an online dictionary
 - `js/menu.js`: the small menu for reading status
 - `js/picker.js`: the searchable subject list
 - `js/catalog.js`: suggestions, Open Library, AI cataloguing, duplicates
@@ -92,6 +93,12 @@ The padlock at the top (on a phone, **Aa**, **Lock the screen**), or **K**, fill
 
 This stops accidents, not people. A web page cannot block Esc from leaving full screen (Chrome and Edge ask for it to be held), switching apps or closing the window. If full screen ends, Quire stays locked in its window. To keep someone in the app, use Guided Access on iPhone and iPad or app pinning on Android.
 
+## Looking up words
+
+Select a word, or a phrase of up to four words, and press **Look up**, or **D**. The word opens on [MyOrdbok](https://myordbok.com), an English and Burmese dictionary, in a small window beside the book; on a phone, in a new tab. The same window is used for the next word. This needs a connection. Only the word is sent, and only when you ask.
+
+In **Settings**, **Reading**, you can hide the button or use another dictionary: paste its address with `%s` where the word goes, such as `https://en.wiktionary.org/wiki/%s`. MyOrdbok is a separate project and Quire is not connected with it.
+
 ## Reading time, goals and the focus timer
 
 **Reading time** in the sidebar shows today against your goal, your streak, the last weeks as a calendar and the time spent on each book. Time counts only while a book is open in the window you are using, and stops after three quiet minutes without a page turn, scroll, tap, key or mouse movement. Quire also estimates the time left in a book from your own pace, after about ten minutes and a fiftieth of the book.
@@ -154,7 +161,7 @@ The round button under each cover shows whether a book is **Not started**, **Rea
 | `.quire/history.json` | Every rename and move, for undo |
 | `.quire/review.json` | Open Library answers, AI suggestions, suggestions you turned down |
 | `.quire/reading/` | Seconds read, by day and book, in one file for each computer |
-| `.quire/settings.json` | Page settings, goals, prompts, writing style, sorting |
+| `.quire/settings.json` | Page settings, goals, dictionary, prompts, writing style, sorting |
 
 Copy or sync the folder, and it all goes with it. The browser keeps only what cannot go there: permission to use the folder, the app itself for offline use, small copies of the covers and details, the address of your AI, and API keys, which are never written to the folder. Clearing the browser's data loses no books, notes or places.
 

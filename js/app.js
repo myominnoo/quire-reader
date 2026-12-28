@@ -19,6 +19,7 @@ import { initTime } from './timepage.js';
 import { initFocus } from './focus.js';
 import * as time from './time.js';
 import { place } from './steps.js';
+import { initLookup } from './lookup.js';
 import { initBridge, sharePage, sync } from './bridge.js';
 
 const $ = s => document.querySelector(s), root = document.documentElement;
@@ -311,7 +312,7 @@ function keys(e) {
     // Inside a panel these scroll it, as they do anywhere else.
     const page = at.closest?.('#side,#contents,#type,#zooms,#focus') ? {} : { PageDown: on(1), PageUp: on(-1), ArrowDown: up(1), ArrowUp: up(-1), ' ': at.closest?.('button') ? null : on(e.shiftKey ? -1 : 1), Home: () => ends(false), End: () => ends(true) };
     act = { ...page, ArrowRight: step(1), ArrowLeft: step(-1), '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1),
-      f: fullscreen, p: () => $('#b-focus').click(), k: () => lock.lock(), t: () => panel('#contents'), m: pen, h: picked() ? highlight : null,
+      f: fullscreen, p: () => $('#b-focus').click(), k: () => lock.lock(), t: () => panel('#contents'), m: pen, h: picked() ? highlight : null, d: picked() && !$('#mark-look').hidden ? () => $('#mark-look').click() : null,
       n: () => picked() ? $('#mark-note').click() : sideTab() === 'notes' ? side() : openSide('notes'),
       a: () => picked() ? $('#mark-ask').click() : sideTab() === 'ask' ? side() : openSide('ask'),
       Escape: () => { if (!notes.close()) panel(); } }[key];
@@ -333,7 +334,8 @@ const chapterName = () => $('#chapter').textContent;
 const folder = initFolder({ addFiles, toast, arrived: list => organise.arrive(list.map(f => f.path)), openId: id => location.hash = id, listed: () => { organise.count(); setup.refresh(); library.refresh().catch(fail); }, changed: async () => { await moveNotes(); await notes.load(); if (!book) { await library.refresh(); if (!$('#organise').hidden) organise.draw(); } } });
 shelf.use(folder);
 const library = initLibrary({ timepage: () => goalpage, folder, toast, organise: () => organise, edit: f => edit.open(f).catch(e => { console.error(e); toast(e.message); }), openId: id => location.hash = id, savedNotes: () => notes.all(), openNote: (id, note) => { wanted = { book: id, note }; location.hash = id; } });
-const notes = initNotes({
+const lookup = initLookup({ toast });
+const notes = initNotes({ look: lookup.show,
   folder, reader, toast, jump, sync: () => sync(), markers: () => settings.margin === 'on', reveal: () => { if (!roomy()) side(); }, current: () => ({ id: bookId, book }), ask: a => { panel(); chat.open(a); },
   picked: a => { chosen = a; if (a) { panel(); $('#toast').hidden = true; } share(); },
 });

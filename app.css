@@ -226,7 +226,7 @@ dialog#settings{width:min(860px,calc(100% - 32px));height:min(660px,calc(100% - 
 .tile{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;padding:14px 16px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--line)}.tile>svg{color:var(--accent)}.tile>div{flex:1;min-width:150px}.tile b{font-weight:600;overflow-wrap:anywhere}#set-body .tile p{margin:0}
 
 /* Sentence bar, dialogs */
-#mark{position:fixed;z-index:6;border-radius:26px;padding:4px 6px;max-width:min(500px,100% - 24px)}
+#mark{position:fixed;z-index:6;border-radius:26px;padding:4px 6px;max-width:min(580px,100% - 24px)}#mark .row button{white-space:nowrap}#look-row{max-width:460px;display:grid;gap:8px;margin-bottom:18px}#look-row label{font-size:14px;color:var(--soft)}#look-row input{margin-top:6px;color:var(--ink)}#look-bad{color:var(--accent)}
 #mark .row,#colors{display:flex;align-items:center}#colors button{min-width:40px;padding:0}
 #colors button::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--dot)}#colors [aria-pressed=true]::before{outline:2px solid var(--ink);outline-offset:2px}
 #note-form{display:grid;gap:8px;padding:8px}#note-text{field-sizing:content;min-height:92px;max-height:40dvh}
@@ -308,12 +308,13 @@ dialog,dialog::backdrop{transition:opacity .2s,transform .22s var(--glide),displ
   #pages{padding:0 8px 74px}:is(.leaving,.folding){inset:0 8px 74px}
   #dock{width:calc(100% - 16px);margin-bottom:max(8px,env(safe-area-inset-bottom))}#contents{width:calc(100% - 16px)}#type,#zooms,#focus{right:8px;width:calc(100% - 16px)}
   #side{top:calc(max(8px,env(safe-area-inset-top)) + 60px);width:auto;max-width:none;left:8px;right:8px;margin:0;bottom:max(8px,env(safe-area-inset-bottom))}
-  #mark{left:8px!important;right:8px;max-width:none;top:auto!important;bottom:calc(76px + env(safe-area-inset-bottom))}#mark.editing{top:calc(68px + env(safe-area-inset-top))!important;bottom:auto}#mark .row{justify-content:space-between}#mark :is(#mark-note,#mark-ask,#mark-copy) svg{display:none}#mark .row button{padding:0 5px;min-width:34px;font-size:14px}#note-view{max-width:none}}
+  #mark{left:8px!important;right:8px;max-width:none;top:auto!important;bottom:calc(76px + env(safe-area-inset-bottom))}#mark.editing{top:calc(68px + env(safe-area-inset-top))!important;bottom:auto}#mark .row{justify-content:space-between}#mark :is(#mark-note,#mark-ask,#mark-copy) svg,#mark-look span{display:none}#mark .row button{padding:0 5px;min-width:34px;font-size:14px}#note-view{max-width:none}}
 @media(max-width:699px){
   dialog#settings{width:100%;height:100%;max-width:none;border-radius:0}#settings[open]{display:block}#settings:not(.in) #set-main,#settings.in #set-nav{display:none}#set-nav,#set-main{height:100%;padding-top:max(8px,env(safe-area-inset-top))}#set-nav{background:none}#set-nav h2{line-height:44px;padding-left:16px}#set-nav button{min-height:54px;font-weight:400!important;border-radius:14px}#set-nav .thumb{display:none}#set-nav button svg{color:var(--accent)}#set-nav .more{display:block;color:var(--soft)!important;width:18px}
   #set-back{display:inline-flex;padding:0}#set-main .bar{margin:0 60px 6px 8px;gap:4px}#set-body{padding:6px 20px max(28px,env(safe-area-inset-bottom));border-radius:0}#set-close{top:max(8px,env(safe-area-inset-top));right:8px}}
 @media(max-width:699px){.today{flex-wrap:wrap;gap:18px;padding:18px}.today>div:nth-child(2){flex:1 1 150px}.today>.quiet{width:100%}.dial{width:108px;height:108px}.dial b{font-size:28px}.heat{--cell:min(22px,calc((100vw - 156px)/12));padding:16px}#goals-days{grid-auto-flow:row;grid-template-columns:repeat(4,1fr)}#rest{flex-wrap:wrap;border-radius:22px;padding:14px}#rest>div{flex:1 0 calc(100% - 110px)}#rest-x{order:-1;margin:-6px}#rest>svg{order:-2}#rest>div{order:-2}#rest button:not(#rest-x){flex:1}}
 @media(max-width:399px){#full{display:none}}
+@media(max-width:430px){#mark .row button{padding:0 3px;min-width:29px}#mark #colors button{padding:0}}
 /* The Return button takes the title's place where there is no room for both. */
 @media(max-width:479px){#reader.pdf>header:has(#undo:not([hidden])) p{display:none}}
 @media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important;animation:none!important}}

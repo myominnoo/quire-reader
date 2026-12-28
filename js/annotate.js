@@ -9,7 +9,7 @@ import { flip } from './motion.js';
 import { ask as decide } from './dialog.js';
 const $ = s => document.querySelector(s);
 
-export function initNotes({ reader, current, ask, jump, toast, sync, picked, markers, reveal, folder }) {
+export function initNotes({ reader, current, ask, jump, toast, sync, picked, markers, reveal, folder, look }) {
   let notes = [], active = null; // active: a stored note, or a fresh { i, s, e, quote }
   const bar = $('#mark'), box = $('#note-text');
   const live = () => notes.filter(n => !n.deleted);
@@ -106,7 +106,7 @@ export function initNotes({ reader, current, ask, jump, toast, sync, picked, mar
   }
   function open(a) {
     active = a; box.value = a.note || '';
-    bar.hidden = false; state(); paint(); edit(false); $('#note-view').scrollTop = 0; place(); picked(a);
+    bar.hidden = false; look(a); state(); paint(); edit(false); $('#note-view').scrollTop = 0; place(); picked(a);
   }
   function place() {
     const at = active && reader.shows(active.i) && reader.spot(active.s, active.e, active.i);
