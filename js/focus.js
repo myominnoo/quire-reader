@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s), MIN = 60000, SAVE = 'quireFocus', WAIT
 const many = n => `${n} minute${n === 1 ? '' : 's'}`;
 
 export function initFocus({ goals, lock, reading, ready, close }) {
-  const b = $('#b-focus'), ring = b.querySelector('circle'), card = $('#rest'); let s = { phase: 'idle' }, clock, ours = false;
+  const b = $('#b-focus'), ring = b.querySelector('circle + circle'), card = $('#rest'); let s = { phase: 'idle' }, clock, ours = false;
   try { const old = JSON.parse(sessionStorage[SAVE] || 'null'); if (old?.phase) s = old; } catch {}
   const left = () => Math.max(0, s.paused ?? s.end - Date.now()), running = () => s.phase === 'read' || s.phase === 'rest';
   function to(next) { s = next; if (s.phase === 'idle') delete sessionStorage[SAVE]; else sessionStorage[SAVE] = JSON.stringify(s); clearInterval(clock); if (s.phase !== 'idle') clock = setInterval(tick, 1000); draw(); }
@@ -33,7 +33,7 @@ export function initFocus({ goals, lock, reading, ready, close }) {
   function over() { say('timer', 'Break over', `Ready for another ${many(goals().focus)}?`, ['Start reading', () => start()], ['Done', stop]); }
   function draw() {
     const on = s.phase !== 'idle', part = running() ? 1 - left() / s.total : on ? 1 : 0, m = Math.ceil(left() / MIN);
-    b.classList.toggle('going', on); b.classList.toggle('resting', s.phase === 'rest'); b.classList.toggle('due', s.phase === 'due'); ring.style.strokeDashoffset = 100 - part * 100;
+    b.classList.toggle('going', on); b.classList.toggle('resting', s.phase === 'rest'); b.classList.toggle('due', s.phase === 'due'); b.classList.toggle('paused', s.paused != null); b.querySelector('use').setAttribute('href', '#i-' + (s.paused != null ? 'pause' : s.phase === 'rest' || s.phase === 'over' ? 'coffee' : 'timer')); ring.style.strokeDashoffset = 100 - part * 100;
     const now = { idle: 'Focus timer', read: s.paused != null ? `Paused, ${many(m)} left` : `${many(m)} left to read`, due: 'Reading time is up', rest: `Break, ${many(m)} left`, over: 'Break over' }[s.phase];
     b.title = `${now} (P)`; b.setAttribute('aria-label', now === 'Focus timer' ? now : `Focus timer. ${now}`);
     $('#focus-now').hidden = !on; $('#focus-now b').textContent = now; $('#focus-set').hidden = on;
