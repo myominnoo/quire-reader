@@ -82,6 +82,17 @@ In Ask AI, the settings button opens the model, prompts and connection. **Prompt
 
 ## Claude and ChatGPT
 
+### With Claude Code or Codex, no API key
+
+If Claude Code or Codex is installed on your computer and signed in, Ask AI can use it. Start the bridge (below), open **Ask AI**, then its settings, and press **Use** beside its name. Codex inside the ChatGPT app is found too. Quire never switches to either by itself.
+
+- Quire runs the program you installed, with the sign-in it already has. It asks only whether you are signed in, and never reads passwords or tokens.
+- Questions count towards your own plan and go to Anthropic or OpenAI, with the same details as below.
+- Claude Code runs with no tools. Codex runs read-only with its commands, apps and web access switched off, and is stopped if it tries to use a tool.
+- This is for your own use on your own computer. Do not run the bridge for other people with your account.
+
+### With an API key
+
 Open **Ask AI**, then its settings, and paste an API key from [Anthropic](https://platform.claude.com/settings/keys) or [OpenAI](https://platform.openai.com/api-keys). Questions are charged to your API account there. Quire then lists the models your key can use.
 
 - The page talks to the service directly. There is no server in between, and a key is only sent to the service it belongs to.

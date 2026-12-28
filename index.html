@@ -165,11 +165,15 @@
       </div>
       <div id="chat-set" hidden>
         <label>Model <select id="ai-model" disabled></select></label>
-        <h3>Claude and ChatGPT</h3>
-        <p>Connect with your own API key. Questions are charged to your API account with Anthropic or OpenAI.</p>
+        <h3>Claude Code and Codex</h3>
+        <p>If these are on this computer and signed in, Quire can use them without an API key. Questions count towards your own plan. They get no access to your files or apps.</p>
+        <div id="agent-list"></div>
+        <button id="agent-find" type="button" class="quiet"><svg><use href="#i-refresh-cw"/></svg>Look again</button>
+        <h3>API keys</h3>
+        <p>Or connect with your own API key. Questions are charged to your API account with Anthropic or OpenAI.</p>
         <div id="key-list"></div>
         <label class="check"><input id="key-keep" type="checkbox"> Remember keys in this browser</label>
-        <p>A key is sent only to its own service. When you choose an online model, your question goes to that company with the sentence, its paragraph, the book’s title, author and chapter, and the chat so far. Local models keep all of this on your computer.</p>
+        <p>A key is sent only to its own service. When you choose Claude Code, Codex or an online model, your question goes to that company with the sentence, its paragraph, the book’s title, author and chapter, and the chat so far. Local models keep all of this on your computer.</p>
         <h3>Prompts</h3>
         <p>General is the system prompt for every question. Each of the others is what its button asks. The sentence and its paragraph are always sent. Clear a box to use the original.</p>
         <div id="prompt-list"></div>

@@ -7,7 +7,7 @@
 It listens on this computer only. A copy of your notes for AI tools is kept in ~/.quire/bridge.sqlite3;
 the originals are the Markdown files in your book folder.
 """
-import argparse, http.client, json, mimetypes, re, sqlite3, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
+import argparse, http.client, json, mimetypes, os, queue, re, shutil, sqlite3, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -162,6 +162,116 @@ def ai_ports():
     return seen[1]
 
 
+# ---------- Claude Code and Codex ----------
+# Both are used as installed, with the sign-in they already have. Quire asks each whether it is signed in and never reads
+# passwords or tokens. Text from a book could try to give orders, so neither gets tools: no files, commands, apps or web.
+PLACES = [str(Path(p).expanduser()) for p in ('~/.local/bin', '~/.claude/local', '/opt/homebrew/bin', '/usr/local/bin', '~/.npm-global/bin',
+          '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin', '/Applications/Codex.app/Contents/Resources')]
+ENV = {**{k: v for k, v in os.environ.items() if k != 'CLAUDECODE'}, 'PATH': os.pathsep.join([os.environ.get('PATH', ''), *PLACES])}
+CODEX_OFF = set("""apps plugins remote_plugin multi_agent image_generation goals browser_use browser_use_external browser_use_full_cdp_access
+  computer_use shell_tool unified_exec code_mode_host tool_suggest hooks view_image sleep_tool workspace_dependencies model_catalog_lookup
+  model_catalog_in_context skill_mcp_dependency_install in_app_browser in_app_local_automation shell_snapshot daemon_auto_start
+  defer_async_user_messaging""".split())
+CODEX_MUST = {'apps', 'shell_tool', 'code_mode_host'}
+AGENTS = {
+    'claude': {'name': 'Claude Code', 'models': {'sonnet': 'Claude Sonnet', 'opus': 'Claude Opus', 'haiku': 'Claude Haiku'}},
+    'codex': {'name': 'Codex', 'models': {'codex': 'ChatGPT'}},
+}
+checked, check_lock, turns = {}, threading.Lock(), threading.BoundedSemaphore(3)
+
+def ask_cli(*cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=15, env=ENV, stdin=subprocess.DEVNULL, cwd=tempfile.gettempdir())
+    return r.returncode, r.stdout, r.stderr
+
+def check(id):
+    exe = shutil.which(id, path=ENV['PATH'])
+    if not exe: return {'state': 'missing'}
+    try:
+        if id == 'claude':
+            d = json.loads(ask_cli(exe, 'auth', 'status')[1])
+            if not d.get('loggedIn'): return {'state': 'signed-out'}
+            plan = d.get('subscriptionType') if d.get('authMethod') == 'claude.ai' else None
+            return {'state': 'ready', 'exe': exe, 'plan': f'your {plan.title()} plan' if plan else 'your API account'}
+        code, out, err = ask_cli(exe, 'login', 'status')
+        if code: return {'state': 'signed-out'}
+        have = {l.split()[0] for l in ask_cli(exe, 'features', 'list')[1].splitlines() if l.strip()}
+        if not CODEX_MUST <= have: return {'state': 'unsupported'}
+        return {'state': 'ready', 'exe': exe, 'off': sorted(CODEX_OFF & have), 'plan': 'your ChatGPT plan' if 'ChatGPT' in out + err else 'your API account'}
+    except (OSError, subprocess.SubprocessError, ValueError, AttributeError): return {'state': 'unsupported'}
+
+def agent(id):
+    with check_lock:
+        when, got = checked.get(id, (0, None))
+        if not got or time.monotonic() - when > (120 if got['state'] == 'ready' else 8):
+            got = check(id); checked[id] = (time.monotonic(), got)
+        return got
+
+def agents():
+    return [{'id': id, 'name': a['name'], 'state': (s := agent(id))['state'], 'plan': s.get('plan')} for id, a in AGENTS.items()]
+
+def agent_command(id, model, system, folder):
+    a = agent(id)
+    if id == 'claude':
+        return [a['exe'], '-p', '--model', model, '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--safe-mode', '--disable-slash-commands',
+                '--no-session-persistence', '--system-prompt', system, '--output-format', 'stream-json', '--verbose', '--include-partial-messages']
+    off = [x for f in a['off'] for x in ('--disable', f)]
+    return [a['exe'], 'exec', '--json', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--skip-git-repo-check', '-s', 'read-only', *off,
+            '-c', 'web_search="disabled"', '-c', 'approval_policy="never"', '-C', folder, '-']
+
+def agent_event(id, d):
+    """What one line of output means: ('text', words), ('error', message), ('end', None) or None."""
+    kind = d.get('type')
+    if id == 'claude':
+        e = d.get('event') or {}
+        if kind == 'stream_event' and e.get('type') == 'content_block_delta' and e['delta'].get('type') == 'text_delta': return 'text', e['delta']['text']
+        if kind == 'result': return ('error', d.get('result') or 'Claude Code stopped with an error.') if d.get('is_error') else ('end', None)
+        return None
+    item = d.get('item') or {}
+    if kind == 'item.completed' and item.get('type') == 'agent_message': return None if item.get('phase') == 'commentary' else ('text', item.get('text', ''))
+    if kind in ('item.started', 'item.completed') and item.get('type') not in ('agent_message', 'reasoning', 'error'): return 'error', 'Codex tried to use a tool instead of answering, so Quire stopped it. Try asking again.'
+    if kind == 'turn.failed': return 'error', (d.get('error') or {}).get('message') or 'Codex stopped with an error.'
+    return ('end', None) if kind == 'turn.completed' else None
+
+def conversation(messages):
+    said = [(m['role'], str(m['content'])) for m in messages]
+    system = '\n\n'.join(t for r, t in said if r == 'system')
+    rest = [(r, t) for r, t in said if r in ('user', 'assistant')]
+    if len(rest) == 1: return system, rest[0][1]
+    return system, 'The conversation so far:\n\n' + '\n\n'.join(f"{'Reader' if r == 'user' else 'You'}: {t}" for r, t in rest) + '\n\nAnswer the last message from the reader. Write only the answer.'
+
+def agent_answer(id, model, messages):
+    """Yields ('text' | 'error', words) as they come, and None now and then so the caller can notice that the reader has left."""
+    system, prompt = conversation(messages)
+    system += '\n\nYou have no tools. Answer in plain text only.'
+    if id == 'codex': prompt = f'{system}\n\n{prompt}'
+    with tempfile.TemporaryDirectory(prefix='quire-') as folder:
+        p = subprocess.Popen(agent_command(id, model, system, folder), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=folder, env=ENV, text=True, encoding='utf-8', errors='replace')
+        lines = queue.Queue()
+        def listen():
+            for l in p.stdout: lines.put(l)
+            lines.put(None)
+        def tell():
+            try: p.stdin.write(prompt); p.stdin.close()
+            except OSError: pass
+        for job in (listen, tell): threading.Thread(target=job, daemon=True).start()
+        stop = time.monotonic() + 300
+        try:
+            while True:
+                try: line = lines.get(timeout=1)
+                except queue.Empty:
+                    if time.monotonic() > stop: yield 'error', f"{AGENTS[id]['name']} took too long to answer."; return
+                    yield None; continue
+                if line is None: yield 'error', f"{AGENTS[id]['name']} stopped before it finished."; return
+                try: got = agent_event(id, json.loads(line))
+                except ValueError: continue
+                if not got: continue
+                if got[0] == 'end': return
+                yield got
+                if got[0] == 'error': return
+        finally:
+            p.kill(); p.wait()
+
+
 # ---------- HTTP ----------
 class Handler(BaseHTTPRequestHandler):
     store = ai = None
@@ -200,6 +310,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.origin_ok(): return self.json({'error': 'This site may not use the bridge.'}, 403)
         try:
             if path == '/api/ai/servers': return self.json({'servers': ['custom'] if self.ai else list(ai_ports())})
+            if path == '/api/ai/agents': return self.json({'agents': agents()})
             if path.startswith('/api/ai/'): return self.proxy(path[len('/api/ai/'):], body)
             if path == '/api/hello': return self.json({'app': 'quire-bridge', 'id': self.store.get('id')})
             if path == '/mcp':
@@ -223,9 +334,29 @@ class Handler(BaseHTTPRequestHandler):
         kind = {'.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.epub': 'application/epub+zip', '.mjs': 'text/javascript', '.wasm': 'application/wasm'}.get(f.suffix) or mimetypes.guess_type(f.name)[0] or 'application/octet-stream'
         b = f.read_bytes(); self.head(200, kind, len(b)); self.wfile.write(b)
 
+    # Claude Code and Codex, in the same form as the local AI servers.
+    def agent(self, id, rest, body):
+        a, name = agent(id), AGENTS[id]['name']
+        if a['state'] != 'ready': return self.json({'error': f'{name} is not installed or not signed in.'}, 404)
+        if rest == 'models': return self.json({'data': [{'id': m, 'name': n} for m, n in AGENTS[id]['models'].items()]})
+        data = json.loads(body or b'')
+        if data['model'] not in AGENTS[id]['models']: return self.json({'error': 'Unknown model.'}, 400)
+        conversation(data['messages'])  # Finds a malformed request before the answer starts.
+        if not turns.acquire(blocking=False): return self.json({'error': 'Three questions are already being answered. Wait for one to finish.'}, 429)
+        answer = agent_answer(id, data['model'], data['messages'])
+        try:
+            self.head(200, 'text/event-stream')
+            for got in answer:
+                if got is None: self.wfile.write(b':\n\n')
+                else: self.wfile.write(b'data: ' + json.dumps({'choices': [{'delta': {'content': got[1]}}]} if got[0] == 'text' else {'error': {'message': got[1]}}).encode() + b'\n\n')
+                self.wfile.flush()
+            self.wfile.write(b'data: [DONE]\n\n')
+        finally: answer.close(); turns.release()
+
     def proxy(self, rest, body):
         port, _, rest = rest.partition('/v1/')
         if rest not in ('models', 'chat/completions'): return self.json({'error': 'Not found'}, 404)
+        if port in AGENTS: return self.agent(port, rest, body)
         # Only AI servers are reachable, never any other port on this computer.
         if port == 'custom' and self.ai: base = self.ai
         elif not self.ai and port.isdecimal() and int(port) in ai_ports(): base = f'http://127.0.0.1:{int(port)}/v1'

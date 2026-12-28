@@ -1,5 +1,6 @@
 // The Ask AI panel. It talks to a local, OpenAI-compatible AI (Llama, Ollama, LM Studio), directly or through the Quire bridge,
-// or to Claude or ChatGPT when the reader has added a key and picked one of their models.
+// to Claude Code or Codex on this computer through the bridge, or to Claude or ChatGPT with the reader's own key. The last two
+// send the question online, so they are used only when the reader has picked them.
 import { bridge, connect, disconnect } from './bridge.js';
 import { rich } from './text.js';
 import { ask } from './dialog.js';
@@ -52,6 +53,20 @@ export function initChat({ context, addNote, toast, show, online }) {
     } catch {}
     return Object.keys(SERVERS).map(p => [`http://localhost:${p}/v1`, p]);
   }
+  // Claude Code and Codex, which only the bridge can see. They use the sign-in they already have.
+  let agents = [];
+  async function helpers() {
+    agents = [];
+    if (bridge.on) try {
+      const r = await fetch(bridge.url + '/api/ai/agents', { signal: AbortSignal.timeout(20000) });
+      if (r.ok) agents = (await r.json()).agents; else if (r.status === 404) agents = null;
+    } catch {}
+    agentRows();
+    return Promise.all((agents || []).filter(a => a.state === 'ready').map(async a => {
+      const base = `${bridge.url}/api/ai/${a.id}/v1`, server = `${a.name} (${a.plan})`, r = await fetch(base + '/models');
+      return { server, list: (await r.json()).data.map(m => ({ ...m, server, base, agent: a.name, ready: true })) };
+    }));
+  }
   // Looks for running servers. Quiet checks leave the panel as it is, so they can repeat while the chat is open.
   const link = quiet => linking ??= search(quiet).finally(() => { linking = null; });
   async function search(quiet) {
@@ -60,13 +75,13 @@ export function initChat({ context, addNote, toast, show, online }) {
     if (!bridge.on && !localStorage.quireBridgeOff) await connect();
     $('#bridge-state').textContent = bridge.on ? `Bridge connected at ${bridge.url}. AI tools can read and add notes.` : 'Bridge not running. AI tools can’t read or add notes.';
     $('#bridge-off').hidden = !bridge.on;
-    const near = (await addresses()).map(models), far = Object.keys(cloud.SERVICES).filter(cloud.key).map(async id => {
+    const near = (await addresses()).map(models), own = helpers(), far = Object.keys(cloud.SERVICES).filter(cloud.key).map(async id => {
       if (quiet && known[id]) return known[id]; // Repeated checks look for local servers only.
       if (quiet && trouble[id]) throw new Error(trouble[id]);
       try { known[id] = await cloud.models(id); trouble[id] = ''; return known[id]; } catch (e) { known[id] = null; trouble[id] = e.message; throw e; }
     });
-    const up = (await Promise.allSettled([...near, ...far])).filter(r => r.status === 'fulfilled').map(r => r.value); keyRows();
-    const all = up.flatMap(s => s.list), local = all.filter(m => !m.cloud), pick = $('#ai-model');
+    const up = (await Promise.allSettled([...near, own, ...far])).filter(r => r.status === 'fulfilled').flatMap(r => r.value); keyRows();
+    const all = up.flatMap(s => s.list), local = all.filter(m => !m.cloud && !m.agent), pick = $('#ai-model');
     // An online model is used only when the reader picked it, never as a stand-in.
     choice = choice && all.find(m => m.id === choice.id && m.base === choice.base)
       || all.find(m => m.id === conf.model && m.base === conf.base) || local.find(m => m.id === conf.model)
@@ -78,15 +93,16 @@ export function initChat({ context, addNote, toast, show, online }) {
         const g = document.createElement('optgroup'); g.label = s.server;
         g.append(...s.list.map(m => new Option(m.name || m.id, all.indexOf(m)))); return g;
       }));
-      pick.value = all.indexOf(choice); name(); online(choice.server); return true;
+      pick.value = all.indexOf(choice); name(); online(choice.server); agentRows(); return true;
     }
     options = all; pick.disabled = !all.length; online(null);
     pick.replaceChildren(...all.length ? [new Option('Choose a model', ''), ...all.map((m, i) => new Option(m.name || m.id, i))] : []);
-    say(all.length ? 'Your local AI is not running. Start it, or choose an online model in settings.' : Object.keys(trouble).map(id => cloud.key(id) && trouble[id]).find(Boolean) || (up.length ? 'The AI server is running, but no model is installed.' : conf.url ? 'Nothing answers at that AI address. Clear it to search automatically.' : 'No AI found yet. Start Llama, Ollama or LM Studio, or add a Claude or ChatGPT key in settings.'));
+    const found = [...new Set(all.map(m => m.agent || m.cloud && 'online models'))].filter(Boolean).join(' and ');
+    say(found ? `Found ${found}. Choose a model in settings.` : Object.keys(trouble).map(id => cloud.key(id) && trouble[id]).find(Boolean) || (up.length ? 'The AI server is running, but no model is installed.' : conf.url ? 'Nothing answers at that AI address. Clear it to search automatically.' : 'No AI found yet. Start Llama, Ollama or LM Studio, or see settings for Claude and ChatGPT.'));
     if (seen()) timer = setTimeout(() => { if (seen() && !choice) link(true); }, 5000);
     return false;
   }
-  const name = () => say(choice.cloud ? `${choice.name}, online` : choice.id.split('/').pop());
+  const name = () => say(choice.cloud ? `${choice.name}, online` : choice.agent ? `${choice.name}, through ${choice.agent}` : choice.id.split('/').pop());
   const say = t => $('#ai-state').textContent = t;
 
   function bubble(who, text) {
@@ -152,7 +168,7 @@ export function initChat({ context, addNote, toast, show, online }) {
       if (!visible(full)) throw new Error('The AI sent an empty answer.');
       if (cut || !ended) toast('The answer was cut short.');
     } catch (e) {
-      if (e.name !== 'AbortError') { console.error(e); out.classList.add('bad'); const lost = e instanceof TypeError; p.textContent = !lost ? e.message : to.cloud ? `The connection to ${to.server} was lost. Try again.` : 'The local AI stopped responding. Check that it is still running.'; if (lost && !to.cloud) choice = null; }
+      if (e.name !== 'AbortError') { console.error(e); out.classList.add('bad'); const lost = e instanceof TypeError; p.textContent = !lost ? e.message : to.cloud ? `The connection to ${to.server} was lost. Try again.`  : to.agent ? `The bridge stopped responding, so ${to.agent} could not finish.` : 'The local AI stopped responding. Check that it is still running.'; if (lost && !to.cloud) { choice = null; if (to.agent) bridge.on = false; } }
       else if (!visible(full)) p.textContent = 'Stopped.';
     }
     out.classList.remove('wait');
@@ -189,7 +205,30 @@ export function initChat({ context, addNote, toast, show, online }) {
   input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!running) send(input.value.trim()); } };
   $('#ai-url').value = conf.url; $('#bridge-url').value = bridge.url;
   $('#ai-model').onchange = e => { if (!e.target.value) return; choose(options[e.target.value]); };
-  function choose(m) { choice = m; conf.model = choice.id; conf.base = choice.base; keep(); name(); online(choice.server); }
+  function choose(m) { choice = m; conf.model = choice.id; conf.base = choice.base; keep(); name(); online(choice.server); agentRows(); }
+
+  /* Claude Code and Codex */
+  const COMPANY = { claude: 'Anthropic', codex: 'OpenAI' }, SIGN_IN = { claude: 'Run claude in Terminal once and sign in.', codex: 'Open Codex or the ChatGPT app and sign in.' };
+  function agentRows() {
+    const list = $('#agent-list');
+    if (!bridge.on || !agents) {
+      const p = document.createElement('p'), c = document.createElement('code'); c.textContent = 'python3 tools/quire_bridge.py';
+      p.append(bridge.on ? 'The running bridge is an older version. Stop it, update Quire’s files, then start it again: ' : 'A web page cannot see other apps, so Quire looks for these through its bridge, which is not running. Start it in Quire’s folder, then press Look again: ', c);
+      return list.replaceChildren(p);
+    }
+    list.replaceChildren(...agents.map(a => {
+      const row = document.createElement('div'), h = document.createElement('h4'), p = document.createElement('p'); row.dataset.agent = a.id; h.textContent = a.name;
+      p.textContent = { ready: `Signed in. Uses ${a.plan}.`, 'signed-out': `Found, but not signed in. ${SIGN_IN[a.id]}`, missing: 'Not found on this computer.' }[a.state] || 'Found, but this version does not work with Quire.';
+      row.append(h, p);
+      if (a.state === 'ready') {
+        const b = document.createElement('button'), using = choice?.agent === a.name; b.type = 'button'; b.className = using ? 'quiet' : 'solid'; b.disabled = using; b.textContent = using ? 'In use' : 'Use';
+        b.onclick = async () => { await linking; const m = options.find(m => m.agent === a.name); if (!m) return toast(`${a.name} is not answering.`); choose(m); $('#ai-model').value = options.indexOf(m); agentRows(); toast(`Ask AI now uses ${a.name}. Questions go to ${COMPANY[a.id]}.`); };
+        row.append(b);
+      }
+      return row;
+    }));
+  }
+  $('#agent-find').onclick = async () => { const b = $('#agent-find'); b.disabled = true; delete localStorage.quireBridgeOff; await linking; await link(); b.disabled = false; };
 
   /* Claude and ChatGPT keys */
   function keyRows() {
