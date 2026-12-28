@@ -14,6 +14,7 @@ import { initEdit } from './edit.js';
 import { swap, shift, glide } from './motion.js';
 import { mac, mod, named } from './shortcuts.js';
 import { initSettings } from './settings.js';
+import { initLock } from './lock.js';
 import { initBridge, sharePage, sync } from './bridge.js';
 
 const $ = s => document.querySelector(s), root = document.documentElement;
@@ -164,6 +165,7 @@ function fail(e) { console.error(e); toast(e.message || 'Something went wrong wi
 function mark(pos) { back = pos; $('#undo').hidden = false; }
 function jump(go) { mark(reader.position()); return go().catch(fail); }
 function leave() {
+  lock.unlock();
   const id = bookId; browsing = null; bubble.hidden = true; $('#stage').classList.remove('browsing'); save(); notes.close(); chat.reset(); const job = ++opening; reader.job++; panel(); book?.close(); book = bookId = null; reader.shown = null;
   document.title = 'Quire Reader';
   if (document.fullscreenElement) document.exitFullscreen();
@@ -272,6 +274,13 @@ function keys(e) {
   const key = named(e), at = e.target, find = () => { $('#find').focus(); $('#find').select(); };
   const typing = /^(input|textarea|select|option)$/.test(at.localName), sliding = typing && at.type === 'range';
   let act, again = false; // again: holding the key down repeats it
+  if (lock.on) {
+    // Turning pages, and nothing else. Quire's own shortcuts and the browser's for zoom and Back are kept from doing anything.
+    lock.show(); if (key === 'Enter') { e.preventDefault(); if (!e.repeat) lock.press(); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) { if ('+=-0,/fo[]'.includes(key) || /^Arrow/.test(key)) e.preventDefault(); return; }
+    const go = { ArrowRight: () => reader.turn(1), ArrowLeft: () => reader.turn(-1), PageDown: () => reader.forth(1), PageUp: () => reader.forth(-1), ' ': () => reader.forth(e.shiftKey ? -1 : 1), ...reader.tall && { ArrowDown: () => reader.scroll(90), ArrowUp: () => reader.scroll(-90) } }[key];
+    if (key !== 'Tab') e.preventDefault(); return go?.();
+  }
   if (document.querySelector('dialog[open]:not(#settings)')) return;
   if (mod(e) && key === '/') act = () => setup.toggle('help');
   else if (mod(e) && key === ',') act = () => setup.toggle();
@@ -295,7 +304,7 @@ function keys(e) {
     // Inside a panel these scroll it, as they do anywhere else.
     const page = at.closest?.('#side,#contents,#type,#zooms') ? {} : { PageDown: on(1), PageUp: on(-1), ArrowDown: up(1), ArrowUp: up(-1), ' ': at.closest?.('button') ? null : on(e.shiftKey ? -1 : 1), Home: () => ends(false), End: () => ends(true) };
     act = { ...page, ArrowRight: step(1), ArrowLeft: step(-1), '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1),
-      f: fullscreen, t: () => panel('#contents'), m: pen, h: picked() ? highlight : null,
+      f: fullscreen, k: () => lock.lock(), t: () => panel('#contents'), m: pen, h: picked() ? highlight : null,
       n: () => picked() ? $('#mark-note').click() : sideTab() === 'notes' ? side() : openSide('notes'),
       a: () => picked() ? $('#mark-ask').click() : sideTab() === 'ask' ? side() : openSide('ask'),
       Escape: () => { if (!notes.close()) panel(); } }[key];
@@ -307,7 +316,8 @@ function keys(e) {
 addEventListener('keydown', keys);
 document.addEventListener('visibilitychange', () => document.hidden && save());
 addEventListener('pagehide', save);
-const route = () => { const id = location.hash.slice(1); if (id) { if (id !== bookId) { save(); openBook(id); } } else if (!$('#reader').hidden) leave(); };
+// While the page is locked, the browser's Back button does not leave the book.
+const route = () => { const id = location.hash.slice(1); if (lock.on && id !== bookId) return history.pushState(null, '', '#' + bookId); if (id) { if (id !== bookId) { save(); openBook(id); } } else if (!$('#reader').hidden) leave(); };
 addEventListener('hashchange', route);
 
 /* Highlights, notes and AI */
@@ -326,6 +336,9 @@ const chat = initChat({
   context: a => ({ at: a, quote: a.quote, title: book.title, author: book.author, chapter: chapterName(), passage: reader.passage(a.s, a.i) }),
 });
 const setup = initSettings({ folder, before: () => panel(), ai: () => chat.link() });
+let beside = '';
+const lock = initLock({ reader, before: () => { notes.close(); panel(); beside = roomy() ? sideTab() : ''; side('', false); if (reader.marking) pen(); }, after: () => { if (beside && roomy()) side(beside, false); beside = ''; } });
+reader.addEventListener('stir', lock.show); document.querySelectorAll('[data-lock]').forEach(b => b.onclick = lock.lock);
 const edit = initEdit({ folder, toast, organise: () => organise });
 const organise = initOrganise({ folder, chat, toast, picture: f => library.face(f), openPath: f => folder.open(f).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); }) });
 function share() {
@@ -387,11 +400,11 @@ $('#sample').onclick = async () => {
   catch { toast('The guide could not be loaded. Check your connection and try again.'); }
 };
 let drag = 0;
-const hasFiles = e => e.dataTransfer?.types.includes('Files');
+const hasFiles = e => !lock.on && e.dataTransfer?.types.includes('Files');
 addEventListener('dragenter', e => { if (hasFiles(e)) { drag++; $('#drop').hidden = false; } });
 addEventListener('dragleave', e => { if (hasFiles(e) && --drag <= 0) { drag = 0; $('#drop').hidden = true; } });
 addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => { e.preventDefault(); drag = 0; $('#drop').hidden = true; if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
+addEventListener('drop', e => { e.preventDefault(); drag = 0; $('#drop').hidden = true; if (!lock.on && e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
 
 /* PWA */
 window.launchQueue?.setConsumer(async p => { if (p.files?.length) { await folder.loaded; addFiles(await Promise.all(p.files.map(h => h.getFile())), { show: true }); } });

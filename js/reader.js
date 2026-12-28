@@ -42,12 +42,13 @@ export class Reader extends EventTarget {
     const d = this.doc;
     d.addEventListener('click', e => {
       const a = e.target.closest?.('a');
-      if (a) {
+      if (a && !this.locked) {
         e.preventDefault();
         const href = a.getAttribute('href') || a.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
         if (href) this.follow(href);
         return;
       }
+      if (a) e.preventDefault();
       if (d.getSelection().isCollapsed) this.tap(e.clientX + this.frame.offsetLeft, e.clientX, e.clientY);
     });
     this.stage.addEventListener('click', e => { if (this.flow && (e.target === this.stage || e.target === this.main.in)) this.tap(e.clientX - this.stage.getBoundingClientRect().left); });
@@ -70,7 +71,7 @@ export class Reader extends EventTarget {
       }, { passive: true });
       t.addEventListener('touchcancel', () => { if (pulling) { pulling = false; this.release(); } }, { passive: true });
       t.addEventListener('wheel', e => {
-        if (e.ctrlKey || !this.flow) return;
+        if (e.ctrlKey && this.locked) e.preventDefault(); if (e.ctrlKey || !this.flow) return;
         e.preventDefault();
         const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
         if (Math.abs(delta) < 12 || Date.now() < wait) return;
@@ -81,17 +82,19 @@ export class Reader extends EventTarget {
       clearTimeout(this.sel);
       this.sel = setTimeout(() => {
         const sel = d.getSelection();
-        if (!this.flow || sel.isCollapsed || !sel.toString().trim()) return;
+        if (!this.flow || this.locked || sel.isCollapsed || !sel.toString().trim()) return;
         const r = sel.getRangeAt(0);
         if (this.flow.contains(r.commonAncestorContainer)) this.emit('pick', this.trim(this.offset(r.startContainer, r.startOffset), this.offset(r.endContainer, r.endOffset)));
       }, 300);
     });
+    for (const t of ['selectstart', 'contextmenu', 'dragstart']) d.addEventListener(t, e => { if (this.locked) e.preventDefault(); });
+    d.addEventListener('pointermove', () => this.locked && this.emit('stir'), { passive: true }); d.addEventListener('pointerdown', () => this.locked && this.emit('stir'), { passive: true });
     d.addEventListener('keydown', e => this.dispatchEvent(new CustomEvent('key', { detail: e })));
   }
   emit(name, detail) { return this.dispatchEvent(new CustomEvent(name, { detail, cancelable: true })); }
   tap(x, fx, fy) {
-    if (!this.emit('tap')) return;
-    if (fx != null) {
+    if (!this.locked && !this.emit('tap')) return;
+    if (fx != null && !this.locked) {
       const hit = this.marks?.find(m => this.touches(m.s, m.e, fx, fy, 2));
       if (hit) { this.emit('hit', hit.id); return; }
       if (this.marking) { const s = this.sentenceAt(fx, fy); if (s) this.emit('pick', s); return; }

@@ -10,7 +10,7 @@ const LIST = [
   ]],
   ['Page', [
     ['Larger', 'Mod++'], ['Smaller', 'Mod+-'], ['Usual size', 'Mod+0'],
-    ['Day, Sepia or Night', 'L'], ['Full screen', 'F'],
+    ['Day, Sepia or Night', 'L'], ['Full screen', 'F'], ['Lock the screen', 'K'],
   ]],
   ['Panels', [['Contents', 'T'], ['Notes', 'N'], ['Ask AI', 'A'], ['Close', 'Esc']]],
   ['Sentences', [

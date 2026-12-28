@@ -32,6 +32,7 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/library.js`: library screen, covers, search, notes from every book
 - `js/folder.js`: folder scanning
 - `js/annotate.js`: highlights and notes
+- `js/lock.js`: the reading lock
 - `js/settings.js`: the Settings window
 - `js/chat.js`: Ask AI panel
 - `js/shortcuts.js`: key names and the list of shortcuts
@@ -79,6 +80,12 @@ The gear opens **Settings**, in the library and while reading, as does **⌘ ,**
 Pages turn like paper, one or two at a time, by button, key, swipe or tap; on a touch screen the paper follows your finger. To slide them instead, choose **Slide** in **Settings**, **Reading**. Zoomed PDF pages always slide, dragging the page slider always slides, and Reduce Motion switches both off.
 
 A PDF can also be read as one long column: under **Aa**, set **Move through the PDF** to **Continuous**. It works with one or two pages across and at any zoom. The arrow keys and buttons go to the next page, and Space moves down a screen. Only the pages near the window are drawn, so long PDFs stay quick.
+
+## Locking the screen
+
+The padlock at the top (on a phone, **Aa**, **Lock the screen**), or **K**, fills the screen and hides every control. Pages still turn and scroll; highlights, links, zoom, shortcuts and the way back to the library do nothing. To leave, hold **Hold to unlock** for a second, or hold Enter. The screen also stays awake where the browser allows it.
+
+This stops accidents, not people. A web page cannot block Esc from leaving full screen (Chrome and Edge ask for it to be held), switching apps or closing the window. If full screen ends, Quire stays locked in its window. To keep someone in the app, use Guided Access on iPhone and iPad or app pinning on Android.
 
 ## Keyboard shortcuts
 

@@ -13,6 +13,6 @@ export function viewer(stage) {
   };
   return new Proxy(own, {
     get: (_, k) => { if (k in own) return own[k]; const v = now[k]; return typeof v === 'function' ? v.bind(now) : v; },
-    set: (_, k, v) => { if (k === 'marking') both.forEach(b => { b.marking = v; }); else now[k] = v; return true; },
+    set: (_, k, v) => { if (k === 'marking' || k === 'locked') both.forEach(b => { b[k] = v; }); else now[k] = v; return true; },
   });
 }

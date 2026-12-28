@@ -198,7 +198,7 @@ export class Pages extends EventTarget {
     this.emit('moved'); this.anchor = null; this.prepare();
   }
   apply(settings) { const { zoom, fit, view, scroll } = this.settings || {}; this.settings = settings; if (zoom !== settings.zoom || fit !== settings.fit || view !== settings.view || scroll !== settings.scroll) this.relayout(); }
-  zoomTo(z, at) { z = Math.round(between(1, z, ZOOM) * 100) / 100; if (z === this.settings.zoom) return; this.focus = at; this.emit('zoom', z); }
+  zoomTo(z, at) { if (this.locked) return; z = Math.round(between(1, z, ZOOM) * 100) / 100; if (z === this.settings.zoom) return; this.focus = at; this.emit('zoom', z); }
 
   /* Moving about */
   get atStart() { return this.roll ? this.roll.top : !this.index; }
@@ -241,6 +241,7 @@ export class Pages extends EventTarget {
   }
   paint() { this.emit('moved'); }
   async follow(a) {
+    if (this.locked) return;
     if (a.url) { if (/^(https?|mailto):/i.test(a.url)) window.open(a.url, '_blank', 'noopener'); return; }
     const i = await this.book.target(a.dest); if (i < 0 || this.shown !== this.book) return;
     this.emit('jump', this.position()); this.show(i, {}, Math.sign(i - this.index));
@@ -327,8 +328,8 @@ export class Pages extends EventTarget {
 
   /* Mouse, trackpad and touch */
   tap(x, fx, fy) {
-    if (!this.flow || !this.emit('tap')) return;
-    if (fx != null) {
+    if (!this.flow || !this.locked && !this.emit('tap')) return;
+    if (fx != null && !this.locked) {
       const hit = this.marks?.find(m => this.touches(this.at(m.i), m.s, m.e, fx, fy, 2));
       if (hit) { this.emit('hit', hit.id); return; }
       if (this.marking) { const l = this.under(fx, fy), s = l && this.sentenceAt(l, fx, fy); if (s) this.emit('pick', s); return; }
@@ -340,13 +341,14 @@ export class Pages extends EventTarget {
   bind() {
     const { box } = this, free = () => document.getSelection().isCollapsed;
     box.addEventListener('click', e => { if (free()) this.tap(e.clientX - this.stage.getBoundingClientRect().left, e.clientX, e.clientY); });
+    for (const t of ['selectstart', 'contextmenu', 'dragstart']) box.addEventListener(t, e => { if (this.locked) e.preventDefault(); });
     // Stops a selection from jumping to the rest of the page when the pointer leaves the words.
     box.addEventListener('pointerdown', e => e.target.closest('.words')?.classList.add('selecting'));
     addEventListener('pointerup', () => box.querySelectorAll('.selecting').forEach(w => w.classList.remove('selecting')));
     document.addEventListener('selectionchange', () => {
       clearTimeout(this.sel); if (!this.flow) return;
       this.sel = setTimeout(() => {
-        const sel = document.getSelection(); if (!this.flow || sel.isCollapsed || !sel.toString().trim()) return;
+        const sel = document.getSelection(); if (!this.flow || this.locked || sel.isCollapsed || !sel.toString().trim()) return;
         const r = sel.getRangeAt(0), l = this.leaves.find(l => r.intersectsNode(l.words) && (l.words.contains(r.startContainer) || l.words.contains(r.endContainer))); if (!l) return;
         // A selection that runs on to the facing page ends with this one.
         const p = this.trim(l, l.words.contains(r.startContainer) ? this.offset(l, r.startContainer, r.startOffset) : 0, l.words.contains(r.endContainer) ? this.offset(l, r.endContainer, r.endOffset) : l.text.length);
