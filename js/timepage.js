@@ -1,4 +1,4 @@
-// The Reading time page in the library, the goal controls in Settings, and today's line in the focus panel.
+// Reading time on the Home page (library.js adds the books above it), the goal controls in Settings, and today's line in the focus panel.
 import * as time from './time.js';
 import * as prefs from './prefs.js';
 import * as shelf from './shelf.js';
@@ -39,23 +39,30 @@ export function initTime({ toast, openId, settings, face, changed, now }) {
     $('#focus-day').textContent = !goals.on ? 'Reading time is not being counted.' : [goal ? `${Math.floor(s / 60)} of ${goal / 60} minutes read today.` : `${span(s)} read today.`, run.now > 1 && `${days(run.now)} in a row.`, more && `About ${about(more)} left in this book.`].filter(Boolean).join(' ');
     const c = $('#streak'); c.textContent = goals.on && run.now > 1 ? run.now : ''; c.hidden = !c.textContent; c.setAttribute('aria-label', `${days(run.now)} in a row`);
   }
-  function show() { controls(); line(); changed(); if (!$('#time-page').hidden) draw(); }
-  let soon; time.onChange(() => { clearTimeout(soon); soon = setTimeout(() => { line(); if (!$('#time-page').hidden) draw(); }, 50); });
+  function show() { controls(); line(); changed(); if (seen()) draw(); }
+  // Not while a book is open: Home is drawn again on the way back to it.
+  const seen = () => !$('#home-page').hidden && !$('#library').hidden;
+  let soon; time.onChange(() => { clearTimeout(soon); soon = setTimeout(() => { line(); if (seen()) draw(); }, 50); });
 
   /* The page */
+  const page = $('#home-page'), weeks = () => page.clientWidth >= 780 ? 26 : 12; let drawn = 0;
+  new ResizeObserver(() => { if (seen() && page.clientWidth && drawn && weeks() !== drawn) draw(); }).observe(page);
   async function draw() {
     const mine = ++job, { days: read, books } = time.all(), recs = await shelf.list().catch(() => []); if (mine !== job) return;
     const box = $('#time-body'), { s, goal, run } = today(), k0 = day(), free = !rule(goals, k0).days.includes(weekday(k0)), parts = [];
     if (!goals.on) { const p = el('p', 'soft', 'Quire is not counting your reading time.'), b = el('button', 'quiet', 'Turn on'); b.onclick = () => set({ on: true }); const d = el('div', 'off'); d.append(p, b); parts.push(d); }
+    const any = Object.keys(read).length > 0;
     const top = el('div', 'today'), dial = el('div', 'dial'), share = goal ? Math.min(1, s / goal) : 0;
     dial.innerHTML = `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="53"/><circle cx="60" cy="60" r="53" pathLength="100" style="stroke-dashoffset:${100 - share * 100}"${share ? '' : ' hidden'}/></svg>`;
     const mid = el('p'); mid.append(el('b', '', Math.floor(s / 60)), el('span', '', goal ? `of ${goal / 60} min` : 'minutes')); dial.append(mid);
     const say = el('div'); say.append(el('h3', '', !goal ? 'Read today' : s >= goal ? 'Goal reached' : free ? 'A day off' : `${Math.ceil((goal - s) / 60)} min to go today`), el('p', 'soft', !goal ? 'Set a daily goal to keep a streak.' : s >= goal ? 'Anything more today is extra.' : free ? 'Your streak is safe. Reading today still counts towards it.' : run.now ? `Reach it to make ${days(run.now + 1)} in a row.` : 'Reach it to start a streak.'));
     const stats = el('dl'), week = Object.entries(read).filter(([k]) => k >= monday(k0) && k <= k0).reduce((n, [, v]) => n + v, 0);
     for (const [i, name, v] of [...goal ? [['flame', 'Streak', days(run.now)], ['circle-check', 'Longest', days(run.best)]] : [], ['clock', 'This week', span(week)]]) { const d = el('div'), t = el('dt'); t.innerHTML = icon(i); t.append(name); d.append(t, el('dd', '', v)); stats.append(d); }
-    say.append(stats); const set = el('button', 'quiet'); set.innerHTML = icon('target') + 'Goals'; set.onclick = () => settings('goals'); top.append(dial, say, set); parts.push(top);
+    say.append(stats); const set = el('button', 'quiet'); set.innerHTML = icon('target') + 'Goals'; set.onclick = () => settings('goals'); top.append(dial, say, set); if (goals.on) parts.push(top);
+    if (!any) return box.replaceChildren(...parts);
 
-    const WEEKS = box.clientWidth >= 780 ? 26 : 12;
+    const WEEKS = weeks();
+    drawn = WEEKS;
     // One square for each day. Darker means closer to that day's goal.
     const start = step(monday(k0), -7 * (WEEKS - 1)), all = [...Array(WEEKS * 7).keys()].map(i => step(start, i)).filter(k => k <= k0), level = k => { const v = read[k] || 0, g = rule(goals, k).minutes * 60 || 1200; return !v ? 0 : v >= g ? 3 : v >= g / 2 ? 2 : 1; };
     const tell = k => `${long(k)}: ${read[k] ? span(read[k]) : 'no reading'}${met(goals, k, read[k] || 0) ? ', goal reached' : ''}`;

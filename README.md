@@ -93,17 +93,19 @@ Select a word and press **Look up** to open it in an online dictionary. MyOrdbok
 
 Quire counts the time you spend reading and keeps it in your books folder. Nothing is sent anywhere.
 
+- A Home page that opens with the book you are reading
 - A daily goal, reading days and a streak
 - A calendar of the last weeks, and time for each book
-- A focus timer with breaks
+- A focus timer with breaks, which asks if you are still reading
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/reading-time.webp" alt="Daily goal, streak and calendar" width="100%"><br>Daily goal, streak and calendar</td>
+<td width="50%"><img src="docs/screenshots/reading-time.webp" alt="Home, with the book being read, today and the streak" width="100%"><br>Home, with the book being read, today and the streak</td>
 <td width="50%"><img src="docs/screenshots/goals.webp" alt="Goal settings" width="100%"><br>Goal settings</td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/focus.webp" alt="The focus timer" width="100%"><br>The focus timer</td>
+<td width="50%"><img src="docs/screenshots/calendar.webp" alt="The calendar and the time spent on each book" width="100%"><br>The calendar and the time spent on each book</td>
 </tr>
 </table>
 
@@ -136,7 +138,7 @@ Quire can be installed as an app and works without a connection. Phones, Safari 
 <p>
 <img src="docs/screenshots/phone-reading.webp" alt="Reading on a phone" width="32%">
 <img src="docs/screenshots/phone-night.webp" alt="Night on a phone" width="32%">
-<img src="docs/screenshots/phone-time.webp" alt="Reading time on a phone" width="32%">
+<img src="docs/screenshots/phone-time.webp" alt="Home on a phone" width="32%">
 </p>
 
 ## Running it
@@ -170,13 +172,13 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/mover.js`: renames, moves, history and undo
 - `js/plain.js`: writing styles for AI answers
 - `js/app.js`: reading screen and settings
-- `js/library.js`: library screen, covers, search, notes from every book
+- `js/library.js`: library screen, Home, covers, search, notes from every book
 - `js/folder.js`: folder scanning
 - `js/annotate.js`: highlights and notes
 - `js/lock.js`: the reading lock
 - `js/time.js`: counts reading time and keeps it
 - `js/streak.js`: dates, goals and streaks
-- `js/timepage.js`: the Reading time page and Goals settings
+- `js/timepage.js`: reading time on the Home page, and Goals settings
 - `js/focus.js`: the focus timer
 - `js/settings.js`: the Settings window
 - `js/chat.js`: Ask AI panel
@@ -240,11 +242,13 @@ In **Settings**, **Reading**, you can hide the button or use another dictionary:
 
 ## Reading time, goals and the focus timer
 
-**Reading time** in the sidebar shows today against your goal, your streak, the last weeks as a calendar and the time spent on each book. Time counts only while a book is open in the window you are using, and stops after three quiet minutes without a page turn, scroll, tap, key or mouse movement. Quire also estimates the time left in a book from your own pace, after about ten minutes and a fiftieth of the book.
+**Home** is the first page, and the Quire icon always leads back to it. It opens with the book you are reading and a **Continue** button, then shows today against your goal, your streak, the last weeks as a calendar and the time spent on each book. Time counts only while a book is open in the window you are using, and stops after three quiet minutes without a page turn, scroll, tap, key or mouse movement. Quire also estimates the time left in a book from your own pace, after about ten minutes and a fiftieth of the book.
 
 **Settings**, **Goals** sets the daily goal (20 minutes to start with, 0 for none), your reading days, and whether one missed day a week is forgiven. Today never breaks a streak until it is over, and reading on a day off adds to it. A new goal counts from the day you set it. Counting can be turned off there.
 
 The timer button in the reader, or **P**, starts 25 minutes of reading and then a 5 minute break; both can be changed. The ring around the button fills as you read. When the time is up, Quire waits for your next page turn before it suggests a break, or three minutes if no page is turned. It can also lock the screen until then.
+
+If nothing moves for five minutes, the timer pauses and asks whether you are still reading; the quiet time after that is not counted against it. If you close the book while it runs, it asks whether to pause, keep running or end. A paused timer offers to carry on when you open a book again. If you locked the screen yourself, it does not ask: it pauses, and carries on with your next page turn.
 
 Each computer that shares the folder writes its own file in `.quire/reading`, and Quire adds them together. Without a folder, reading time stays in the browser and moves into the folder when you choose one. Nothing is sent anywhere. Quire cannot remind you to read while it is closed, and reading done before this was added is not known.
 

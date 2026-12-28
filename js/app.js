@@ -162,13 +162,14 @@ async function openBook(id) {
     if (job !== opening) return;
     await notes.load();
     if (sideTab() === 'ask') chat.link();
-    shelf.patch(id, { opened: Date.now() }); time.begin(id, rec.title || b.title); time.reached(reader.progress(), 0);
+    shelf.patch(id, { opened: Date.now() }); time.begin(id, rec.title || b.title); time.reached(reader.progress(), 0); focus.opened(toast);
     if (wanted?.book === id) { const n = wanted.note; wanted = null; await notes.go(n); }
   } catch (e) { if (job === opening) { leave(); fail(e); } }
 }
 function fail(e) { console.error(e); toast(e.message || 'Something went wrong with this book.'); }
 function mark(pos) { back = pos; $('#undo').hidden = false; }
 function jump(go) { mark(reader.position()); return go().catch(fail); }
+const stirred = () => { time.stir(); focus?.stir(); };
 function leave() {
   time.end();
   lock.unlock();
@@ -178,7 +179,7 @@ function leave() {
   if (location.hash) history.replaceState(null, '', location.pathname);
   const show = () => { if (book || opening !== job) return; $('#reader').hidden = true; $('#library').hidden = false; reader.clear?.(); showSettings(); };
   flush();
-  library.refresh().then(() => library.ready(id)).catch(fail).then(() => { if (opening === job) return swap('close', show, { from: () => $('#stage'), to: () => library.cover(id) }); }).catch(fail);
+  library.refresh().then(() => library.ready(id)).catch(fail).then(() => { if (opening === job) return swap('close', show, { from: () => $('#stage'), to: () => library.cover(id) }); }).then(() => { if (!book && opening === job) focus.closed(); }).catch(fail);
 }
 let st;
 function save() {
@@ -199,7 +200,7 @@ reader.addEventListener('moved', () => {
   $('#chapter').textContent = book?.toc[k]?.label || '';
   clearTimeout(st); st = setTimeout(save, 400);
 });
-reader.addEventListener('scrolled', () => { time.stir(); clearTimeout(st); st = setTimeout(save, 400); });
+reader.addEventListener('scrolled', () => { stirred(); clearTimeout(st); st = setTimeout(save, 400); });
 reader.addEventListener('jump', e => mark(e.detail));
 reader.addEventListener('middle', () => panel());
 reader.addEventListener('key', e => keys(e.detail));
@@ -276,7 +277,7 @@ function highlight() {
 $('#colors').addEventListener('click', e => { const c = e.target.closest('[data-color]')?.dataset.color; if (c) { settings.color = c; prefs.save('reading', settings); } });
 
 function keys(e) {
-  time.stir();
+  stirred();
   if (e.defaultPrevented || e.isComposing) return;
   const key = named(e), at = e.target, find = () => { $('#find').focus(); $('#find').select(); };
   const typing = /^(input|textarea|select|option)$/.test(at.localName), sliding = typing && at.type === 'range';
@@ -349,7 +350,7 @@ const focus = initFocus({ goals: goalpage.goals, lock: () => lock, reading: () =
 const setup = initSettings({ folder, before: () => panel(), ai: () => chat.link() });
 let beside = '';
 const lock = initLock({ reader, before: () => { notes.close(); panel(); beside = roomy() ? sideTab() : ''; side('', false); if (reader.marking) pen(); }, after: () => { if (beside && roomy()) side(beside, false); beside = ''; } });
-reader.addEventListener('stir', () => { lock.show(); time.stir(); }); for (const t of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(t, time.stir, { passive: true, capture: true }); document.querySelectorAll('[data-lock]').forEach(b => b.onclick = lock.lock);
+reader.addEventListener('stir', () => { lock.show(); stirred(); }); for (const t of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(t, stirred, { passive: true, capture: true }); document.querySelectorAll('[data-lock]').forEach(b => b.onclick = lock.lock);
 const edit = initEdit({ folder, toast, organise: () => organise });
 const organise = initOrganise({ folder, chat, toast, picture: f => library.face(f), openPath: f => folder.open(f).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); }) });
 function share() {

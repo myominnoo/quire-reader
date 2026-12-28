@@ -81,6 +81,7 @@
     <symbol id="i-wand-sparkles" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></symbol>
     <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
     <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+    <symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
     <symbol id="i-ellipsis-vertical" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
     <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></symbol>
   </defs>
@@ -96,15 +97,14 @@
     <ul id="shelf"></ul>
     <p id="none" class="soft" role="status" hidden></p>
     <section id="all-notes" hidden></section>
-    <section id="time-page" aria-label="Reading time" hidden><h2>Reading time</h2><div id="time-body"></div></section>
+    <section id="home-page" aria-label="Home" hidden><h2>Home</h2><div id="home-in"><div id="home-now"></div><div id="home-also" hidden></div><div id="time-body"></div></div></section>
     <section id="organise" aria-label="Organise" hidden><h2>Organise</h2><div id="org-body"></div></section>
   </div>
   <nav id="side-nav" class="g" aria-label="Library">
-    <h1>Quire</h1>
+    <h1><button class="brand" data-home title="Home"><img src="icons/icon-192.png" alt="" width="38" height="38"><span>Quire <i>Reader</i></span></button></h1>
+    <button data-place="home"><svg><use href="#i-house"/></svg>Home<b id="streak" class="count" hidden></b></button>
     <button data-place="all"><svg><use href="#i-library"/></svg>All books</button>
-    <button data-place="reading"><svg><use href="#i-book-open"/></svg>Reading now</button>
     <button data-place="notes"><svg><use href="#i-notebook-pen"/></svg>Notes</button>
-    <button data-place="time"><svg><use href="#i-clock"/></svg>Reading time<b id="streak" class="count" hidden></b></button>
     <button data-place="organise"><svg><use href="#i-wand-sparkles"/></svg>Organise<b id="org-count" hidden></b></button>
     <section id="folder" aria-label="Books folder">
       <h2>Books folder</h2>
@@ -116,11 +116,12 @@
   </nav>
   <div id="tools">
     <button id="b-menu" class="g" aria-label="Library menu" title="Library menu" aria-controls="side-nav" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+    <button id="brand-top" class="brand" data-home aria-label="Quire Reader, Home" title="Home"><img src="icons/icon-192.png" alt="" width="44" height="44"></button>
     <div id="status" class="g cap" role="group" aria-label="Show"><button data-status="all">All</button><button data-status="reading">Reading</button><button data-status="done">Finished</button></div>
     <div id="org-tabs" class="g cap" role="group" aria-label="Organise" hidden><button data-org="review"><svg><use href="#i-list-checks"/></svg><span>To review</span></button><button data-org="twins"><svg><use href="#i-files"/></svg><span>Duplicates</span></button><button data-org="archived"><svg><use href="#i-archive"/></svg><span>Archive</span></button><button data-org="past"><svg><use href="#i-history"/></svg><span>History</span></button></div>
-    <label id="find-box" class="g firm cap"><svg><use href="#i-search"/></svg><input id="find" type="search" aria-label="Search books and notes" placeholder="Books and notes"></label>
-    <div class="g cap"><p id="ai-line" role="status" hidden><svg aria-hidden="true"><use href="#i-sparkles"/></svg><span></span></p><button data-settings aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg></button><button data-light aria-label="Change light" title="Change light: Day, Sepia, Night"><svg class="l-light"><use href="#i-sun"/></svg><svg class="l-sepia"><use href="#i-sunset"/></svg><svg class="l-dark"><use href="#i-moon"/></svg></button>
-      <label class="pick" title="Sort books"><svg><use href="#i-arrow-up-down"/></svg><select id="sort" aria-label="Sort books"><option value="recent">Recently read</option><option value="title">Title</option><option value="author">Author</option><option value="subject">Subject</option></select></label></div>
+    <label id="find-box" class="g firm cap"><svg><use href="#i-search"/></svg><input id="find" type="search" aria-label="Search books and notes" placeholder="Search"></label>
+    <div class="g cap"><p id="ai-line" role="status" hidden><svg aria-hidden="true"><use href="#i-sparkles"/></svg><span></span></p><button data-settings aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg></button><button data-light aria-label="Change light" title="Change light: Day, Sepia, Night"><svg class="l-light"><use href="#i-sun"/></svg><svg class="l-sepia"><use href="#i-sunset"/></svg><svg class="l-dark"><use href="#i-moon"/></svg></button></div>
+    <label class="pick g" title="Sort books"><svg><use href="#i-arrow-up-down"/></svg><select id="sort" aria-label="Sort books"><option value="recent">Recently read</option><option value="title">Title</option><option value="author">Author</option><option value="subject">Subject</option></select></label>
     <button id="add" class="g" data-pick aria-label="Add book" title="Add books"><svg><use href="#i-plus"/></svg></button>
   </div>
   <div id="org-bar" class="g firm" role="status" hidden><span id="org-say"></span><button id="org-stop" class="quiet" hidden><svg><use href="#i-square"/></svg>Stop</button><button id="org-do" class="solid"><svg><use href="#i-folder-pen"/></svg>Rename and file</button></div>
@@ -347,7 +348,7 @@
 <dialog id="ask" aria-labelledby="ask-title" aria-describedby="ask-text"><section>
   <h2 id="ask-title"></h2>
   <p id="ask-text"></p>
-  <div><button id="ask-no" class="quiet"></button><button id="ask-yes" class="solid"></button></div>
+  <div><button id="ask-other" class="quiet" hidden></button><button id="ask-no" class="quiet"></button><button id="ask-yes" class="solid"></button></div>
 </section></dialog>
 <div id="drop" hidden><div><svg aria-hidden="true"><use href="#i-inbox"/></svg><b></b><small></small></div></div>
 <div id="toast" role="status" hidden><span></span><button hidden></button></div>
