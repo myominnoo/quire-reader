@@ -7,7 +7,7 @@ export function initFocus({ goals, lock, reading, ready, close }) {
   const b = $('#b-focus'), ring = b.querySelector('circle + circle'), card = $('#rest'); let s = { phase: 'idle' }, clock, ours = false;
   try { const old = JSON.parse(sessionStorage[SAVE] || 'null'); if (old?.phase) s = old; } catch {}
   const left = () => Math.max(0, s.paused ?? s.end - Date.now()), running = () => s.phase === 'read' || s.phase === 'rest';
-  function to(next) { s = next; if (s.phase === 'idle') delete sessionStorage[SAVE]; else sessionStorage[SAVE] = JSON.stringify(s); clearInterval(clock); if (s.phase !== 'idle') clock = setInterval(tick, 1000); draw(); }
+  function to(next) { s = next; if (s.phase === 'idle') delete sessionStorage[SAVE]; else sessionStorage[SAVE] = JSON.stringify(s); clearInterval(clock); if (s.phase !== 'idle') clock = setInterval(tick, 500); draw(); }
   function tick() {
     if (running() && s.paused == null && left() <= 0) {
       if (s.phase === 'rest') { to({ phase: 'over', total: s.total }); return over(); }
@@ -31,12 +31,18 @@ export function initFocus({ goals, lock, reading, ready, close }) {
   }
   function due() { to({ ...s, told: true }); free(); say('coffee', 'Time for a break', `You read for ${many(Math.round(s.total / MIN))}.`, [`Take ${many(goals().rest)}`, rest], ['5 more minutes', () => start(5)]); }
   function over() { say('timer', 'Break over', `Ready for another ${many(goals().focus)}?`, ['Start reading', () => start()], ['Done', stop]); }
+  // The minutes and seconds left, with a few words under them. Only the words are read aloud, and only when they change.
+  function clockFace(m, now) {
+    const t = $('#focus-left'), p = $('#focus-now p'), secs = Math.ceil(left() / 1000), words = running() ? s.paused != null ? 'Paused' : s.phase === 'rest' ? 'left of your break' : 'left to read' : now;
+    t.hidden = !running(); if (running()) { t.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`; t.setAttribute('aria-label', `${many(m)} left`); }
+    $('#focus-now').classList.toggle('held', s.paused != null); if (p.textContent !== words) p.textContent = words;
+  }
   function draw() {
     const on = s.phase !== 'idle', part = running() ? 1 - left() / s.total : on ? 1 : 0, m = Math.ceil(left() / MIN);
     b.classList.toggle('going', on); b.classList.toggle('resting', s.phase === 'rest'); b.classList.toggle('due', s.phase === 'due'); b.classList.toggle('paused', s.paused != null); b.querySelector('use').setAttribute('href', '#i-' + (s.paused != null ? 'pause' : s.phase === 'rest' || s.phase === 'over' ? 'coffee' : 'timer')); ring.style.strokeDashoffset = 100 - part * 100;
     const now = { idle: 'Focus timer', read: s.paused != null ? `Paused, ${many(m)} left` : `${many(m)} left to read`, due: 'Reading time is up', rest: `Break, ${many(m)} left`, over: 'Break over' }[s.phase];
     b.title = `${now} (P)`; b.setAttribute('aria-label', now === 'Focus timer' ? now : `Focus timer. ${now}`);
-    $('#focus-now').hidden = !on; $('#focus-now b').textContent = now; $('#focus-set').hidden = on;
+    $('#focus-now').hidden = !on; clockFace(m, now); $('#focus-set').hidden = on;
     $('#focus-go').hidden = on; $('#focus-go span').textContent = `Read for ${many(goals().focus)}`;
     $('#focus-pause').hidden = !running(); $('#focus-pause span').textContent = s.paused != null ? 'Carry on' : 'Pause'; $('#focus-pause use').setAttribute('href', s.paused != null ? '#i-play' : '#i-pause'); $('#focus-stop').hidden = !on;
   }

@@ -166,7 +166,7 @@
   </section>
   <section id="focus" class="g firm" aria-label="Focus timer" inert>
     <div class="head"><h2>Focus timer</h2><button data-close aria-label="Close focus timer" title="Close focus timer"><svg><use href="#i-x"/></svg></button></div>
-    <p id="focus-now" role="status" hidden><b></b></p>
+    <div id="focus-now" hidden><time id="focus-left" role="timer"></time><p role="status"></p></div>
     <div id="focus-set"><div class="slide">Read for <output></output><input data-goal="focus" type="range" min="5" max="90" step="5"></div><div class="slide">Break <output></output><input data-goal="rest" type="range" min="1" max="30" step="1"></div><label class="check"><input type="checkbox" data-goal="lock"> Lock the screen while reading</label></div>
     <div class="acts"><button id="focus-go" class="solid"><svg><use href="#i-play"/></svg><span></span></button><button id="focus-pause" class="solid" hidden><svg><use href="#i-pause"/></svg><span></span></button><button id="focus-stop" class="quiet" hidden><svg><use href="#i-square"/></svg>End</button></div>
     <p id="focus-day" class="soft"></p>
