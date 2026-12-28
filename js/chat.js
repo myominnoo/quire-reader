@@ -20,7 +20,7 @@ const PROMPTS = {
 
 // show() brings the panel into view; online(server) reports the AI in use, or null.
 export function initChat({ context, addNote, toast, show, online }) {
-  const box = $('#ask-pane'), seen = () => box.offsetHeight > 0 && !box.closest('[hidden]'), log = $('#chat-log'), input = $('#chat-text'), conf = { url: '', model: '', base: '' };
+  const box = $('#ask-pane'), seen = () => box.offsetHeight > 0 && !box.closest('[hidden]'), watched = () => seen() || $('#chat-set').offsetHeight > 0, log = $('#chat-log'), input = $('#chat-text'), conf = { url: '', model: '', base: '' };
   try { Object.assign(conf, JSON.parse(localStorage.quireAI || '{}')); } catch {}
   let ctx = null, history = [], running = null, choice = null, options = [], linking = null, timer; const trouble = {}, known = {};
   const own = prefs.get('prompts', {});
@@ -30,7 +30,7 @@ export function initChat({ context, addNote, toast, show, online }) {
 
   function open(sentence) {
     if (sentence) { stop(); ctx = context(sentence); history = []; log.replaceChildren(); whole(false); }
-    setting(false); $('#chat-quote').hidden = !ctx; $('#chat-quote span').textContent = ctx?.quote || '';
+    $('#chat-quote').hidden = !ctx; $('#chat-quote span').textContent = ctx?.quote || '';
     $('#chips').hidden = !ctx;
     show(); more(); input.focus();
     if (!running) link();
@@ -100,12 +100,12 @@ export function initChat({ context, addNote, toast, show, online }) {
     options = all; pick.disabled = !all.length; online(null);
     pick.replaceChildren(...all.length ? [new Option('Choose a model', ''), ...all.map((m, i) => new Option(m.name || m.id, i))] : []);
     const found = [...new Set(all.map(m => m.agent || m.cloud && 'online models'))].filter(Boolean).join(' and ');
-    say(found ? `Found ${found}. Choose a model in settings.` : Object.keys(trouble).map(id => cloud.key(id) && trouble[id]).find(Boolean) || (up.length ? 'The AI server is running, but no model is installed.' : conf.url ? 'Nothing answers at that AI address. Clear it to search automatically.' : 'No AI found yet. Start Llama, Ollama or LM Studio, or see settings for Claude and ChatGPT.'));
-    if (seen()) timer = setTimeout(() => { if (seen() && !choice) link(true); }, 5000);
+    say(found ? `Found ${found}. Choose a model in Settings.` : Object.keys(trouble).map(id => cloud.key(id) && trouble[id]).find(Boolean) || (up.length ? 'The AI server is running, but no model is installed.' : conf.url ? 'Nothing answers at that AI address. Clear it to search automatically.' : 'No AI found yet. Start Llama, Ollama or LM Studio, or see Settings for Claude and ChatGPT.'));
+    if (watched()) timer = setTimeout(() => { if (watched() && !choice) link(true); }, 5000);
     return false;
   }
   const name = () => say(choice.cloud ? `${choice.name}, online` : choice.agent ? `${choice.name}, through ${choice.agent}` : choice.id.split('/').pop());
-  const say = t => $('#ai-state').textContent = t;
+  const say = t => { $('#ai-state').textContent = $('#ai-now').textContent = t; };
 
   function bubble(who, text) {
     const d = document.createElement('div'), p = document.createElement('p');
@@ -123,17 +123,6 @@ export function initChat({ context, addNote, toast, show, online }) {
   $('#chat-down').onclick = () => { following = false; log.scrollBy({ top: log.clientHeight * .85, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
   function whole(on) { $('#chat-quote').setAttribute('aria-expanded', on); }
   $('#chat-quote').onclick = e => { whole(e.currentTarget.getAttribute('aria-expanded') !== 'true'); grow(); };
-  function setting(on) {
-    box.classList.toggle('setting', on); $('#chat-set').hidden = !on; $('#chat-main').hidden = on;
-    $('#chat-back').hidden = !on; $('#chat-gear').hidden = on; $('#chat-title').hidden = !on;
-    if (!on) more();
-  }
-  $('#chat-gear').onclick = () => { setting(true); $('#chat-set').scrollTop = 0; $('#chat-back').focus(); };
-  $('#chat-back').onclick = () => { setting(false); $('#chat-gear').focus(); };
-  box.onkeydown = e => {
-    if (e.key !== 'Escape' || e.isComposing) return;
-    if (!$('#chat-set').hidden) { e.stopPropagation(); $('#chat-back').click(); }
-  };
   const visible = t => t.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trimStart();
   function messages() {
     const c = ctx, about = c ? `The reader is in "${c.title}"${c.author ? ` by ${c.author}` : ''}${c.chapter ? `, section "${c.chapter}"` : ''}.\n\nSelected sentence:\n"""${c.quote}"""\n\nSurrounding paragraph:\n"""${c.passage}"""` : 'No sentence is selected.';
@@ -297,7 +286,7 @@ export function initChat({ context, addNote, toast, show, online }) {
     const b = $('#bridge-url').value.trim().replace(/\/+$/, '');
     if (b && b !== bridge.url) { disconnect(); bridge.url = b; localStorage.quireBridge = b; }
     delete localStorage.quireBridgeOff; await linking; choice = null;
-    if (await link()) { setting(false); toast('Local AI connected'); }
+    if (await link()) toast(`${choice.server} connected`);
   };
   $('#bridge-off').onclick = () => { disconnect(); localStorage.quireBridgeOff = '1'; choice = null; link(); };
 

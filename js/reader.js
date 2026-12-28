@@ -145,7 +145,7 @@ export class Reader extends EventTarget {
 
   /* Page numbers. Every chapter is laid out once, out of sight, for the current text size and page shape. */
   tally(h) {
-    const s = this.settings, key = [this.step, this.cols, h, s.size, s.leading, s.font].join();
+    const s = this.settings, key = [this.step, this.cols, h, s.size, s.leading, s.font, ...s.edge && s.edge !== 'normal' ? [s.edge] : []].join();
     if (this.count?.key !== key) {
       const old = this.saved;
       this.count = old?.key === key && old.pages.length === this.book.spine.length ? { key, pages: [...old.pages], toc: [...old.toc] } : { key, pages: [], toc: [] };
@@ -291,7 +291,7 @@ export class Reader extends EventTarget {
   layout() {
     const s = this.settings, box = getComputedStyle(this.stage), pad = (...k) => k.reduce((n, p) => n + parseFloat(box['padding' + p]), 0);
     const W = this.stage.clientWidth - pad('Left', 'Right'), H = this.stage.clientHeight - pad('Top', 'Bottom');
-    const cols = s.view === 'double' && W >= 700 ? 2 : 1, gap = W < 600 ? 44 : 72;
+    const cols = s.view === 'double' && W >= 700 ? 2 : 1, gap = (W < 600 ? { narrow: 28, wide: 76 }[s.edge] : { narrow: 44, wide: 150 }[s.edge]) || (W < 600 ? 44 : 72);
     const colW = Math.floor(Math.min(cols === 2 ? 560 : 680, W / cols - gap)), h = Math.max(120, H - (W < 600 ? 28 : 56));
     this.step = cols * (colW + gap); this.gap = gap; this.cols = cols;
     Object.assign(this.frame.style, { width: this.step + 'px', height: h + 'px' });

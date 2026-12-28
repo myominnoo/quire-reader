@@ -104,7 +104,7 @@ export function initFolder({ addFiles, toast, changed, listed, openId, arrived }
   function draw() {
     const n = books().length;
     status(!folder ? 'Choose the folder where you keep your books. Your notes and reading places are saved there too.' : `${n} book${n === 1 ? '' : 's'}`);
-    $('#rescan').hidden = $('#forget').hidden = !folder; $('#folder').classList.toggle('bare', !folder); $('#pick-dir span').hidden = !!folder; for (const k of ['title', 'aria-label']) $('#pick-dir').setAttribute(k, folder ? 'Choose another folder' : 'Choose folder'); $('#pick-dir use').setAttribute('href', folder ? '#i-folder-pen' : '#i-folder-open');
+    $('#rescan').hidden = !folder; $('#folder').classList.toggle('bare', !folder); $('#pick-dir span').hidden = !!folder; for (const k of ['title', 'aria-label']) $('#pick-dir').setAttribute(k, folder ? 'Choose another folder' : 'Choose folder'); $('#pick-dir use').setAttribute('href', folder ? '#i-folder-pen' : '#i-folder-open');
     listed();
   }
   const fileOf = async path => (await fileAt(folder.handle, path)).getFile();

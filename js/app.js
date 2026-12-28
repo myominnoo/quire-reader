@@ -12,7 +12,8 @@ import { initChat } from './chat.js';
 import { initOrganise } from './organise.js';
 import { initEdit } from './edit.js';
 import { swap, shift, glide } from './motion.js';
-import { mac, mod, named, shortcuts } from './shortcuts.js';
+import { mac, mod, named } from './shortcuts.js';
+import { initSettings } from './settings.js';
 import { initBridge, sharePage, sync } from './bridge.js';
 
 const $ = s => document.querySelector(s), root = document.documentElement;
@@ -24,7 +25,7 @@ const FACES = {
   sans: ['Sans', 'system-ui,sans-serif'],
   verdana: ['Verdana', 'Verdana,Geneva,sans-serif'],
 };
-const settings = { theme: matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light', view: 'single', font: 'serif', size: 19, leading: 1.6, margin: 'on', fit: 'page', zoom: 1, turn: 'turn', scroll: 'off' };
+const settings = { theme: matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light', view: 'single', font: 'serif', size: 19, leading: 1.6, margin: 'on', fit: 'page', zoom: 1, turn: 'turn', scroll: 'off', edge: 'normal' };
 Object.assign(settings, prefs.get('reading', {}));
 prefs.on('reading', v => { Object.assign(settings, v); showSettings(); if (book) reader.apply(full()); });
 const full = () => ({ ...settings, stack: (FACES[settings.font] || FACES.serif)[1] });
@@ -36,12 +37,14 @@ let tt;
 // act: an optional { label, run } shown as a button, such as Undo.
 function toast(msg, act) {
   const t = $('#toast'), b = t.querySelector('button'); t.querySelector('span').textContent = msg; b.hidden = !act; if (act) { b.textContent = act.label; b.onclick = () => { t.hidden = true; act.run(); }; }
+  // Above an open window too, such as Settings.
+  t.popover = null; if (document.querySelector('dialog[open]')) { t.popover = 'manual'; t.hidden = false; t.showPopover(); }
   t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, act ? 9000 : 5000);
 }
 
 /* Settings */
 for (const [k, [name, stack]] of Object.entries(FACES)) {
-  const b = document.createElement('button'); b.value = k; b.textContent = name; b.style.fontFamily = stack; $('.faces').append(b);
+  document.querySelectorAll('.faces').forEach(g => { const b = document.createElement('button'); b.value = k; b.textContent = name; b.style.fontFamily = stack; g.append(b); });
 }
 function showSettings() {
   root.dataset.theme = settings.theme;
@@ -49,10 +52,10 @@ function showSettings() {
   const next = { light: 'Day. Change to Sepia', sepia: 'Sepia. Change to Night', dark: 'Night. Change to Day' }[settings.theme];
   document.querySelectorAll('[data-light]').forEach(b => { b.title = `${next} (L)`; b.setAttribute('aria-label', next); });
   document.querySelectorAll('[data-set] button').forEach(b => b.setAttribute('aria-pressed', String(settings[b.parentElement.dataset.set]) === b.value));
-  for (const id of ['size', 'leading']) { const r = $('#' + id); r.style.setProperty('--at', (settings[id] - r.min) / (r.max - r.min)); }
+  document.querySelectorAll('[data-range]').forEach(r => { const v = settings[r.dataset.range]; r.value = v; r.style.setProperty('--at', (v - r.min) / (r.max - r.min)); });
+  document.querySelectorAll('[data-out]').forEach(o => { const v = settings[o.dataset.out]; o.textContent = o.dataset.out === 'leading' ? v.toFixed(1) : v; });
+  Object.assign($('#set-sample').style, { fontFamily: settings.font === 'book' ? 'var(--serif)' : full().stack, fontSize: settings.size + 'px', lineHeight: settings.leading });
   { const z = $('#zoom'); z.value = Math.log(settings.zoom) / Math.log(ZOOM); z.style.setProperty('--at', z.value); const now = Math.round(settings.zoom * 100) + '%'; $('#zoom-out').textContent = $('#b-zoom span').textContent = now; z.setAttribute('aria-valuetext', now); $('#b-zoom').setAttribute('aria-label', `Zoom, ${now}`); $('#zoom-less').disabled = settings.zoom <= 1; $('#zoom-more').disabled = settings.zoom >= ZOOM; }
-  $('#size').value = settings.size; $('#size-out').textContent = settings.size;
-  $('#leading').value = settings.leading; $('#leading-out').textContent = settings.leading.toFixed(1);
   $('#reader').classList.toggle('double', settings.view === 'double'); $('#reader').classList.toggle('scrolls', settings.scroll === 'on');
 }
 function set(change) {
@@ -66,11 +69,10 @@ const STEPS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, ZOOM];
 const zoomBy = d => d > 0 ? STEPS.find(z => z > settings.zoom) || ZOOM : STEPS.findLast(z => z < settings.zoom) || 1;
 const resize = d => set(book?.fixed ? d ? { zoom: zoomBy(d) } : { zoom: 1, fit: 'page' } : { size: d ? Math.max(12, Math.min(36, settings.size + d)) : 19 });
 document.querySelectorAll('[data-set]').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) g.dataset.set === 'theme' ? light(() => b.value) : set({ [g.dataset.set]: g.dataset.set === 'zoom' ? +b.value : b.value, ...g.dataset.set === 'fit' && { zoom: 1 } }); });
-$('#size').oninput = e => set({ size: +e.target.value });
+document.querySelectorAll('[data-range]').forEach(r => r.oninput = () => set({ [r.dataset.range]: +r.value }));
 $('#zoom-less').onclick = () => resize(-1); $('#zoom-more').onclick = () => resize(1);
 $('#zoom').oninput = e => set({ zoom: Math.round(ZOOM ** e.target.value * 100) / 100 });
 reader.addEventListener('zoom', e => set({ zoom: e.detail }));
-$('#leading').oninput = e => set({ leading: +e.target.value });
 const light = pick => swap('light', () => set({ theme: pick() })).catch(fail);
 document.querySelectorAll('[data-light]').forEach(b => b.onclick = () => light(() => { const all = ['light', 'sepia', 'dark']; return all[(all.indexOf(settings.theme) + 1) % 3]; }));
 
@@ -266,15 +268,17 @@ function highlight() {
 $('#colors').addEventListener('click', e => { const c = e.target.closest('[data-color]')?.dataset.color; if (c) { settings.color = c; prefs.save('reading', settings); } });
 
 function keys(e) {
-  if (e.defaultPrevented || e.isComposing || $('#ask').open) return;
+  if (e.defaultPrevented || e.isComposing) return;
   const key = named(e), at = e.target, find = () => { $('#find').focus(); $('#find').select(); };
   const typing = /^(input|textarea|select|option)$/.test(at.localName), sliding = typing && at.type === 'range';
   let act, again = false; // again: holding the key down repeats it
-  if (mod(e) && key === '/') act = shortcuts;
-  else if (document.querySelector('dialog[open]')) { if (key !== '?') return; act = $('#keys').open ? shortcuts : null; }
+  if (document.querySelector('dialog[open]:not(#settings)')) return;
+  if (mod(e) && key === '/') act = () => setup.toggle('help');
+  else if (mod(e) && key === ',') act = () => setup.toggle();
+  else if (setup.isOpen) { if (key !== '?' || typing) return; act = () => setup.toggle('help'); }
   else if (mod(e)) {
     act = !book ? { f: find, o: () => $('#file').click() }[key]
-      : { '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1), 0: () => resize(0), ',': () => panel('#type') }[key];
+      : { '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1), 0: () => resize(0) }[key];
     again = '+=-'.includes(key);
     if (book && !typing) {
       act ||= { Home: () => ends(false), End: () => ends(true), ...mac && { ArrowUp: () => ends(false), ArrowDown: () => ends(true), '[': () => $('#home').click() } }[key];
@@ -283,7 +287,7 @@ function keys(e) {
     }
   } else if (e.altKey && !e.ctrlKey && !e.metaKey) { if (book && !mac && !typing && key === 'ArrowLeft') act = () => $('#home').click(); }
   else if (e.metaKey || e.ctrlKey || e.altKey || typing && !(sliding && key === 'Escape')) return;
-  else if (key === '?') act = shortcuts;
+  else if (key === '?') act = () => setup.toggle('help');
   else if (key === 'l') act = () => document.querySelector('[data-light]').click();
   else if (!book) act = { '/': find }[key];
   else {
@@ -309,7 +313,7 @@ addEventListener('hashchange', route);
 /* Highlights, notes and AI */
 let chosen = null, pt;
 const chapterName = () => $('#chapter').textContent;
-const folder = initFolder({ addFiles, toast, arrived: list => organise.arrive(list.map(f => f.path)), openId: id => location.hash = id, listed: () => { organise.count(); library.refresh().catch(fail); }, changed: async () => { await moveNotes(); await notes.load(); if (!book) { await library.refresh(); if (!$('#organise').hidden) organise.draw(); } } });
+const folder = initFolder({ addFiles, toast, arrived: list => organise.arrive(list.map(f => f.path)), openId: id => location.hash = id, listed: () => { organise.count(); setup.refresh(); library.refresh().catch(fail); }, changed: async () => { await moveNotes(); await notes.load(); if (!book) { await library.refresh(); if (!$('#organise').hidden) organise.draw(); } } });
 shelf.use(folder);
 const library = initLibrary({ folder, toast, organise: () => organise, edit: f => edit.open(f).catch(e => { console.error(e); toast(e.message); }), openId: id => location.hash = id, savedNotes: () => notes.all(), openNote: (id, note) => { wanted = { book: id, note }; location.hash = id; } });
 const notes = initNotes({
@@ -321,6 +325,7 @@ const chat = initChat({
   addNote: (a, text) => notes.addNote(a, text),
   context: a => ({ at: a, quote: a.quote, title: book.title, author: book.author, chapter: chapterName(), passage: reader.passage(a.s, a.i) }),
 });
+const setup = initSettings({ folder, before: () => panel(), ai: () => chat.link() });
 const edit = initEdit({ folder, toast, organise: () => organise });
 const organise = initOrganise({ folder, chat, toast, picture: f => library.face(f), openPath: f => folder.open(f).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); }) });
 function share() {

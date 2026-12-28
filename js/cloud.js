@@ -64,7 +64,7 @@ export const SERVICES = {
 // What went wrong, in words that say what to do about it.
 async function problem(s, r) {
   const e = (await r.json().catch(() => ({}))).error || {}, said = typeof e === 'string' ? e : e.message || '';
-  if (r.status === 401) return /CORS/.test(said) ? `${s.company} does not let this account be used from a web page.` : `${s.name} did not accept the key. Check it in AI settings.`;
+  if (r.status === 401) return /CORS/.test(said) ? `${s.company} does not let this account be used from a web page.` : `${s.name} did not accept the key. Check it in Settings, under AI.`;
   if (/quota|credit balance|billing/i.test(`${e.code} ${e.type} ${said}`)) return `Your ${s.company} account has no API credit left. Add some on its website.`;
   if (r.status === 429) return `${s.name} is getting too many questions from your account. Wait a moment and try again.`;
   if (r.status >= 500) return `${s.name} is busy or unavailable. Try again in a moment.`;

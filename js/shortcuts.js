@@ -1,5 +1,5 @@
 // Names of keys on Mac and Windows, and the list of shortcuts. What each one does is in keys() in app.js.
-const $ = s => document.querySelector(s), box = $('#keys');
+const $ = s => document.querySelector(s);
 export const mac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform);
 const LIST = [
   ['Reading', [
@@ -10,14 +10,14 @@ const LIST = [
   ]],
   ['Page', [
     ['Larger', 'Mod++'], ['Smaller', 'Mod+-'], ['Usual size', 'Mod+0'],
-    ['Page settings', 'Mod+,'], ['Day, Sepia or Night', 'L'], ['Full screen', 'F'],
+    ['Day, Sepia or Night', 'L'], ['Full screen', 'F'],
   ]],
   ['Panels', [['Contents', 'T'], ['Notes', 'N'], ['Ask AI', 'A'], ['Close', 'Esc']]],
   ['Sentences', [
     ['Pen on or off', 'M'], ['Highlight the selection', 'H'], ['Write a note on it', 'N'], ['Ask AI about it', 'A'], ['Copy it', 'Mod+C'],
   ]],
   ['Library', [['Search', 'Mod+F', '/'], ['Add a book', 'Mod+O']]],
-  ['Anywhere', [['Show this list', 'Mod+/', '?']]],
+  ['Anywhere', [['Settings', 'Mod+,'], ['Show this list', 'Mod+/', '?']]],
 ];
 const CAPS = mac ? { Mod: '⌘', Shift: '⇧', '-': '−' } : { Mod: 'Ctrl', '-': '−' };
 
@@ -39,11 +39,6 @@ function row([what, ...ways]) {
   li.append(span, keys); return li;
 }
 $('#keys-list').append(...LIST.map(([name, rows]) => {
-  const part = document.createElement('section'), h = document.createElement('h3'), ul = document.createElement('ul');
+  const part = document.createElement('section'), h = document.createElement('h4'), ul = document.createElement('ul');
   h.textContent = name; ul.append(...rows.map(row)); part.append(h, ul); return part;
 }));
-export const shortcuts = () => box.open ? box.close() : box.showModal();
-$('#keys-close').onclick = () => box.close();
-box.onclick = e => { if (e.target === box) box.close(); };
-addEventListener('hashchange', () => box.close());
-document.querySelectorAll('[data-keys]').forEach(b => b.onclick = shortcuts);

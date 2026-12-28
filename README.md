@@ -32,6 +32,7 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/library.js`: library screen, covers, search, notes from every book
 - `js/folder.js`: folder scanning
 - `js/annotate.js`: highlights and notes
+- `js/settings.js`: the Settings window
 - `js/chat.js`: Ask AI panel
 - `js/shortcuts.js`: key names and the list of shortcuts
 - `js/cloud.js`: Claude and ChatGPT, with your own API key
@@ -59,15 +60,29 @@ A PDF's pages keep their own layout, so the typeface and line height settings do
 - Night inverts the page, photos included.
 - Forms can be seen but not filled in.
 
+## Settings
+
+The gear opens **Settings**, in the library and while reading, as does **⌘ ,** (**Ctrl ,** on Windows). On a phone, while reading, it is under **Aa**, **More settings**.
+
+| Part | What is in it |
+|---|---|
+| Reading | One or two pages, page animation, note markers, continuous scrolling for PDFs |
+| Appearance | Light, typeface, size, line height, page margins |
+| AI | Model, connections, writing style, prompts |
+| Library | Books folder, where notes are saved, Forget |
+| Help | Keyboard shortcuts, version |
+
+**Aa** keeps the few that are best changed while looking at the page.
+
 ## Turning pages
 
-Pages turn like paper, one or two at a time, by button, key, swipe or tap; on a touch screen the paper follows your finger. To slide them instead, choose **Slide** under **Aa**, **Page animation**. Zoomed PDF pages always slide, dragging the page slider always slides, and Reduce Motion switches both off.
+Pages turn like paper, one or two at a time, by button, key, swipe or tap; on a touch screen the paper follows your finger. To slide them instead, choose **Slide** in **Settings**, **Reading**. Zoomed PDF pages always slide, dragging the page slider always slides, and Reduce Motion switches both off.
 
 A PDF can also be read as one long column: under **Aa**, set **Move through the PDF** to **Continuous**. It works with one or two pages across and at any zoom. The arrow keys and buttons go to the next page, and Space moves down a screen. Only the pages near the window are drawn, so long PDFs stay quick.
 
 ## Keyboard shortcuts
 
-Press **⌘ /** on a Mac or **Ctrl /** on Windows for the full list, also in the library sidebar and under **Aa**.
+Press **⌘ /** on a Mac or **Ctrl /** on Windows for the full list, also in **Settings**, **Help**.
 
 | | Mac | Windows |
 |---|---|---|
@@ -75,7 +90,7 @@ Press **⌘ /** on a Mac or **Ctrl /** on Windows for the full list, also in the
 | Previous or next chapter | ⇧ ← or ⇧ → | Shift ← or Shift → |
 | Start or end of the book | ⌘ ↑ or ⌘ ↓ | Ctrl Home or Ctrl End |
 | Text size, or zoom in a PDF: larger, smaller, usual | ⌘ +, ⌘ −, ⌘ 0 | Ctrl +, Ctrl −, Ctrl 0 |
-| Page settings | ⌘ , | Ctrl , |
+| Settings | ⌘ , | Ctrl , |
 | Contents, Notes, Ask AI | T, N, A | T, N, A |
 | Pen, light, full screen | M, L, F | M, L, F |
 | With a sentence selected: highlight, note, ask, copy | H, N, A, ⌘ C | H, N, A, Ctrl C |
@@ -87,7 +102,7 @@ While a book is open, the text size keys change the book instead of the browser'
 
 ## Notes and prompts
 
-The button at the top right opens a side panel with **Notes** and **Ask AI**. It sits beside the page on a wide window and over it on a narrow one. Notes on the current page come first, then the rest of the book. A small marker at the page's edge also opens a note; turn markers off under **Aa**. **Notes** in the library lists the notes of every book on your shelf, and the search box searches them.
+The button at the top right opens a side panel with **Notes** and **Ask AI**. It sits beside the page on a wide window and over it on a narrow one. Notes on the current page come first, then the rest of the book. A small marker at the page's edge also opens a note; turn markers off in **Settings**, **Reading**. **Notes** in the library lists the notes of every book on your shelf, and the search box searches them.
 
 Highlights and notes are saved as Markdown files in the folder you choose, one per book, named after the book: `Emma.epub` or `Emma.pdf` gets `Emma.md` beside it. The first highlight asks for a folder if there is none. The book's contents are never changed.
 
@@ -95,9 +110,9 @@ Each entry has the quotation, your note, chapter, page, percentage and location:
 
 Saving needs Chrome or Edge on a computer; Safari, Firefox and phones cannot write to a folder. While the bridge is connected it keeps a copy of the notes in `~/.quire/bridge.sqlite3` for AI tools.
 
-In Ask AI, the settings button opens the model, prompts and connection. **Prompts** holds the general system prompt and one for each button. 
+The gear in Ask AI opens **Settings**, **AI**, with the model, prompts and connections. **Prompts** holds the general system prompt and one for each button. 
 
-**Writing style**, in the same settings, changes how English answers are written. You can use one or both:
+**Writing style**, in the same place, changes how English answers are written. You can use one or both:
 
 - **Plain English**: common words, the main point first, under 25 words in a sentence.
 - **Simplified Technical English**: the main principles of ASD-STE100, such as one idea in a sentence, 20 words at most, active voice, simple tenses and one meaning for each word.
@@ -120,7 +135,7 @@ The round button under each cover shows whether a book is **Not started**, **Rea
 
 Copy or sync the folder, and it all goes with it. The browser keeps only what cannot go there: permission to use the folder, the app itself for offline use, small copies of the covers and details, the address of your AI, and API keys, which are never written to the folder. Clearing the browser's data loses no books, notes or places.
 
-The **Forget** button in the sidebar does that for you: it clears everything Quire keeps in the browser and starts again. The folder is not changed. Choose it again to get everything back.
+**Forget this folder**, in **Settings**, **Library**, does that for you: it clears everything Quire keeps in the browser and starts again. The folder is not changed. Choose it again to get everything back.
 
 New files are noticed while Quire is open. The rescan button in the sidebar looks at once. If an older version of Quire kept copies of your books in the browser, it offers to move them into the folder.
 
@@ -171,7 +186,7 @@ Quire looks for your own folder with the same three digits, then the same two, a
 
 ### With Claude Code or Codex, no API key
 
-If Claude Code or Codex is installed on your computer and signed in, Ask AI can use it. Start the bridge (below), open **Ask AI**, then its settings, and press **Use** beside its name. Codex inside the ChatGPT app is found too. Quire never switches to either by itself.
+If Claude Code or Codex is installed on your computer and signed in, Ask AI can use it. Start the bridge (below), open **Settings**, **AI**, and press **Use** beside its name. Codex inside the ChatGPT app is found too. Quire never switches to either by itself.
 
 - Quire runs the program you installed, with the sign-in it already has. It asks only whether you are signed in, and never reads passwords or tokens.
 - Questions count towards your own plan and go to Anthropic or OpenAI, with the same details as below.
@@ -180,7 +195,7 @@ If Claude Code or Codex is installed on your computer and signed in, Ask AI can 
 
 ### With an API key
 
-Open **Ask AI**, then its settings, and paste an API key from [Anthropic](https://platform.claude.com/settings/keys) or [OpenAI](https://platform.openai.com/api-keys). Questions are charged to your API account there. Quire then lists the models your key can use.
+Open **Settings**, **AI**, and paste an API key from [Anthropic](https://platform.claude.com/settings/keys) or [OpenAI](https://platform.openai.com/api-keys). Questions are charged to your API account there. Quire then lists the models your key can use.
 
 - The page talks to the service directly. There is no server in between, and a key is only sent to the service it belongs to.
 - Quire never picks an online model for you. Once you choose one, each question is sent with the selected sentence, its paragraph, the book's title, author and chapter, and the chat so far.
@@ -192,7 +207,7 @@ Open **Ask AI**, then its settings, and paste an API key from [Anthropic](https:
 
 1. Start your AI server, with a model installed.
 2. Run `python3 tools/quire_bridge.py`. A llama.cpp server is found on any port. For another OpenAI-compatible server, add `--ai http://127.0.0.1:PORT/v1`.
-3. In Quire, open a book, then the side panel, then **Ask AI**. It connects by itself, and keeps looking while the panel is open. Its settings list the models of every server found. Until you choose one, Quire uses a model that is already loaded, or else the smallest whose size the server reports.
+3. In Quire, open a book, then the side panel, then **Ask AI**. It connects by itself, and keeps looking while the panel is open. **Settings**, **AI** lists the models of every server found. Until you choose one, Quire uses a model that is already loaded, or else the smallest whose size the server reports.
 
 Without the bridge, Quire tries the usual ports from the browser: 9931 (Llama app), 8080 (llama.cpp), 11434 (Ollama) and 1234 (LM Studio). This depends on the server and browser allowing it.
 
