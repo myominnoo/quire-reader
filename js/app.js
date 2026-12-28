@@ -24,13 +24,13 @@ const FACES = {
   sans: ['Sans', 'system-ui,sans-serif'],
   verdana: ['Verdana', 'Verdana,Geneva,sans-serif'],
 };
-const settings = { theme: matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light', view: 'single', font: 'serif', size: 19, leading: 1.6, margin: 'on', fit: 'page', zoom: 1 };
+const settings = { theme: matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light', view: 'single', font: 'serif', size: 19, leading: 1.6, margin: 'on', fit: 'page', zoom: 1, turn: 'turn', scroll: 'off' };
 Object.assign(settings, prefs.get('reading', {}));
 prefs.on('reading', v => { Object.assign(settings, v); showSettings(); if (book) reader.apply(full()); });
 const full = () => ({ ...settings, stack: (FACES[settings.font] || FACES.serif)[1] });
 
 const reader = viewer($('#stage'));
-let book, bookId, back, wanted, opening = 0, started = false;
+let book, bookId, marked, back, wanted, opening = 0, started = false;
 
 let tt;
 // act: an optional { label, run } shown as a button, such as Undo.
@@ -53,7 +53,7 @@ function showSettings() {
   { const z = $('#zoom'); z.value = Math.log(settings.zoom) / Math.log(ZOOM); z.style.setProperty('--at', z.value); const now = Math.round(settings.zoom * 100) + '%'; $('#zoom-out').textContent = $('#b-zoom span').textContent = now; z.setAttribute('aria-valuetext', now); $('#b-zoom').setAttribute('aria-label', `Zoom, ${now}`); $('#zoom-less').disabled = settings.zoom <= 1; $('#zoom-more').disabled = settings.zoom >= ZOOM; }
   $('#size').value = settings.size; $('#size-out').textContent = settings.size;
   $('#leading').value = settings.leading; $('#leading-out').textContent = settings.leading.toFixed(1);
-  $('#reader').classList.toggle('double', settings.view === 'double');
+  $('#reader').classList.toggle('double', settings.view === 'double'); $('#reader').classList.toggle('scrolls', settings.scroll === 'on');
 }
 function set(change) {
   Object.assign(settings, change);
@@ -138,7 +138,7 @@ async function openBook(id) {
     if (!rec || !blob) throw new Error('That book is no longer in your library.');
     const b = await open(blob, { name: rec.name });
     if (job !== opening) return b.close();
-    book?.close(); book = b; bookId = id; document.title = `${rec.title || b.title} · Quire`; $('#title').textContent = rec.title || b.title;
+    book?.close(); book = b; bookId = id; marked = rec.mark; document.title = `${rec.title || b.title} · Quire`; $('#title').textContent = rec.title || b.title;
     $('#reader').classList.toggle('pdf', !!b.fixed); $('#toc-none').hidden = b.toc.length > 0;
     $('#toc').replaceChildren(...b.toc.map(t => {
       const li = document.createElement('li'), btn = document.createElement('button');
@@ -150,7 +150,7 @@ async function openBook(id) {
     const saved = await notes.peek(id, b).catch(() => []), tab = settings.side ?? (saved.length ? 'notes' : '');
     if (job !== opening) return;
     side(roomy() ? tab : '', false);
-    await reader.open(b, full(), rec.pos, rec.count);
+    await reader.open(b, full(), rec.pos || undefined, rec.count);
     if (job !== opening) return;
     await notes.load();
     if (sideTab() === 'ask') chat.link();
@@ -173,7 +173,11 @@ function leave() {
 let st;
 function save() {
   clearTimeout(st);
-  if (book && reader.shown === book) return shelf.patch(bookId, { pos: reader.position(), pct: reader.progress() });
+  if (book && reader.shown === book) {
+    // “Reading”, chosen by hand for a finished book, has done its work once the reader is back before the end.
+    const pct = reader.progress(), clear = marked === 'reading' && pct < .995; if (clear) marked = null;
+    return shelf.patch(bookId, { pos: reader.position(), pct, ...clear && { mark: null } });
+  }
 }
 reader.addEventListener('loading', () => $('#stage').classList.add('busy'));
 reader.addEventListener('moved', () => {

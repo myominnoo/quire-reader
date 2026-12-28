@@ -16,9 +16,12 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/prefs.js`: settings, in the folder with a copy in the browser
 - `js/disk.js`: safe reading, writing and moving of files
 - `js/shelf.js`: finds a book in the folder or in the browser
+- `js/turn.js`: the turning page
+- `js/roll.js`: continuous scrolling for PDFs
 - `js/store.js`: IndexedDB, for browsers without folder access
 - `js/organise.js`: the Organise page
 - `js/edit.js`: the Edit book dialog
+- `js/menu.js`: the small menu for reading status
 - `js/picker.js`: the searchable subject list
 - `js/catalog.js`: suggestions, Open Library, AI cataloguing, duplicates
 - `js/names.js`: works out author and title from a file
@@ -55,6 +58,12 @@ A PDF's pages keep their own layout, so the typeface and line height settings do
 - A scanned PDF is only pictures. It can be read, but nothing in it can be selected.
 - Night inverts the page, photos included.
 - Forms can be seen but not filled in.
+
+## Turning pages
+
+Pages turn like paper, one or two at a time, by button, key, swipe or tap; on a touch screen the paper follows your finger. To slide them instead, choose **Slide** under **Aa**, **Page animation**. Zoomed PDF pages always slide, dragging the page slider always slides, and Reduce Motion switches both off.
+
+A PDF can also be read as one long column: under **Aa**, set **Move through the PDF** to **Continuous**. It works with one or two pages across and at any zoom. The arrow keys and buttons go to the next page, and Space moves down a screen. Only the pages near the window are drawn, so long PDFs stay quick.
 
 ## Keyboard shortcuts
 
@@ -96,6 +105,8 @@ In Ask AI, the settings button opens the model, prompts and connection. **Prompt
 Small models often do not know ASD-STE100 by name, so Quire sends them the rules in its own words, with an example. It then measures the answer for long sentences, contractions, compound tenses and wordy phrases. If it finds any, it asks once for a rewrite and keeps the better version. It does not check the standard's own dictionary, so the result follows the principles but is not certified. The standard is available from [asd-ste100.org](https://www.asd-ste100.org/).
 
 ## Folders
+
+The round button under each cover shows whether a book is **Not started**, **Reading** or **Finished**, and changes it. Quire sets it as you read. **Not started** also makes the book open at the beginning; the others keep your place, and highlights and notes always stay.
 
 **Choose folder** in the sidebar shows every EPUB and PDF in a folder and its subfolders, with covers. An icon under each cover shows its format. In Chrome and Edge on a computer, books are opened where they are, and everything Quire knows stays in the folder:
 

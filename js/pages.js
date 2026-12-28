@@ -3,6 +3,8 @@
 import { COLORS, sentences } from './reader.js';
 import { textLayer, tidy } from './pdf.js';
 import { calm, GLIDE } from './motion.js';
+import { Fold, sheet } from './turn.js';
+import { Roll } from './roll.js';
 const wait = ms => new Promise(ok => setTimeout(ok, ms)), between = (a, x, b) => Math.max(a, Math.min(b, x));
 const el = (tag, cls) => Object.assign(document.createElement(tag), { className: cls });
 export const ZOOM = 5;
@@ -22,12 +24,12 @@ export class Pages extends EventTarget {
   }
   // Frees the drawn pages once they are out of sight.
   clear() {
-    this.job++; clearTimeout(this.pre); this.kept.forEach(l => l.drop()); this.kept.clear(); this.leaves = []; this.spread = this.flow = null; this.goal = null; this.box.replaceChildren(); CSS.highlights?.clear();
+    this.finish(); this.roll?.close(); this.roll = null; this.job++; clearTimeout(this.pre); this.kept.forEach(l => l.drop()); this.kept.clear(); this.leaves = []; this.spread = this.flow = null; this.goal = null; this.box.replaceChildren(); CSS.highlights?.clear();
   }
   retire() { this.clear(); this.shown = null; this.box.hidden = true; this.stage.classList.remove('fixed'); }
 
   /* Which pages are side by side. With two, the first page stands alone, as a cover does. */
-  get last() { return this.leaves.at(-1)?.i ?? this.index; }
+  get last() { return this.roll ? this.pair(this.index).at(-1) : this.leaves.at(-1)?.i ?? this.index; }
   pair(i) {
     i = between(0, i, this.book.total - 1);
     if (this.cols === 1 || !i) return [i];
@@ -44,7 +46,7 @@ export class Pages extends EventTarget {
 
   /* One page: the picture, the words over it, and its links. */
   leaf(i) {
-    if (!this.kept.has(i)) { const made = this.make(i, this.book); this.kept.set(i, Object.assign(made, { drop: () => made.then(l => l.drop(), () => {}) })); made.catch(() => this.kept.delete(i)); }
+    if (!this.kept.has(i)) { const made = this.make(i, this.book); this.kept.set(i, Object.assign(made, { drop: () => made.then(l => l.drop(), () => {}) })); made.then(l => { made.got = l; }, () => this.kept.delete(i)); }
     return this.kept.get(i);
   }
   async make(i, book) {
@@ -78,7 +80,9 @@ export class Pages extends EventTarget {
   }
 
   // at: { c: character offset } | { y: how far down, 0 to 1 } | { end }. from: the side a turned page comes from.
-  async show(i, at = {}, from = 0, patience = 450) {
+  // turned: the page is turned like paper when that is the reader's choice; the slider always slides.
+  async show(i, at = {}, from = 0, patience = 450, turned = false) {
+    if (this.settings.scroll === 'on') return this.unroll(i, at);
     const job = ++this.job, book = this.book; this.measure();
     const want = this.pair(i), same = this.shown === book && this.spread && want.join() === this.leaves.map(l => l.i).join();
     this.goal = want[0];
@@ -89,7 +93,7 @@ export class Pages extends EventTarget {
       const scale = this.scale(leaves); leaves.forEach(l => l.size(scale));
       await Promise.race([Promise.all(leaves.map(l => l.draw(scale))), wait(patience)]);
       if (job !== this.job) return;
-      this.place(leaves, from);
+      this.place(leaves, from, turned);
     }
     this.shown = book; this.fit();
     const { box } = this;
@@ -98,7 +102,54 @@ export class Pages extends EventTarget {
     this.anchor = null; this.emit('moved'); this.prepare();
   }
   measure() { this.cols = this.settings.view === 'double' && this.stage.clientWidth >= 700 ? 2 : 1; }
-  place(leaves, from) {
+  // Continuous scrolling: the same pages in one column (roll.js).
+  async unroll(i, at) {
+    const job = ++this.job, book = this.book, { box } = this; let { roll } = this;
+    if (!roll) {
+      this.measure(); const first = await this.leaf(between(0, i, book.total - 1)); if (job !== this.job) return;
+      roll = this.roll = new Roll(this); roll.learn(first); this.spread = this.flow = roll.el; this.leaves = []; this.pan = this.tall = true; box.classList.add('pan', 'rolls'); box.replaceChildren(roll.el); roll.arrange(); roll.lay();
+    }
+    this.shown = book; const n = roll.go(i, at); box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+    await Promise.race([roll.load(n), wait(1500)]); if (job !== this.job) return;
+    // The page's real size is known now.
+    if (at.c != null) { const l = this.at(at.i ?? i), r = l && this.rects(l, at.c, at.c + 1)[0]; if (r) box.scrollTop += r.top - box.getBoundingClientRect().top - box.clientHeight * .3; } else roll.go(i, at);
+    roll.state = null; roll.tick(); this.anchor = null; this.emit('moved');
+  }
+
+  /* Turning, with pictures of the pages. The real ones wait, unseen, until the paper lies flat. */
+  get folds() { return this.settings.turn !== 'slide' && !calm() && !this.pan && !this.roll; }
+  picture(l) {
+    const b = el('div', 'leaf'), { width, height } = l.box.style; Object.assign(b.style, { width, height });
+    if (l.canvas?.width) { const c = Object.assign(document.createElement('canvas'), { width: l.canvas.width, height: l.canvas.height }); c.getContext('2d').drawImage(l.canvas, 0, 0); b.append(c); }
+    if (l.box.isConnected && this.every) { const o = l.box.getBoundingClientRect(); for (const m of this.every) if (m.i === l.i) for (const r of this.rects(l, m.s, m.e)) { const e = el('i', 'tint ' + (m.color || '')); Object.assign(e.style, { left: r.left - o.left + 'px', top: r.top - o.top + 'px', width: r.width + 'px', height: r.height + 'px' }); b.append(e); } }
+    return b;
+  }
+  // before and after: the pages on show with the paper unturned and turned.
+  layOut(before, after) {
+    const two = this.cols === 2, all = [...before, ...after], px = (l, k) => parseFloat(l.box.style[k]), w = Math.max(...all.map(l => px(l, 'width'))), H = Math.max(...all.map(l => px(l, 'height'))), W = two ? 2 * w + 2 : w;
+    const right = l => !(l.i % 2), put = (s, list) => { for (const l of list) { const b = this.picture(l); Object.assign(b.style, { position: 'absolute', top: (H - px(l, 'height')) / 2 + 'px', left: (two ? right(l) ? w + 2 : w - px(l, 'width') : (w - px(l, 'width')) / 2) + 'px' }); s.in.append(b); } return s; };
+    const front = put(sheet(), before), under = put(sheet(), two ? after.filter(right) : after), back = sheet(two ? '' : 'verso'); if (two) put(back, after.filter(l => !right(l)));
+    const hold = el('div', 'folding'), root = el('div', two ? 'book' : 'book one'); Object.assign(root.style, { width: W + 'px', height: H + 'px' }); root.append(under.out, front.out, back.out); hold.append(root);
+    // A cover, or a last page, lies in the middle by itself; the book moves over as it opens.
+    const off = list => !two || list.length > 1 ? 0 : right(list[0]) ? -(w + 2) / 2 : (w + 2) / 2;
+    return { hold, span: two ? W / 2 : W, fold: new Fold({ root, front, back, under, width: W, span: two ? W / 2 : W, drift: [off(before), off(after)] }) };
+  }
+  lift(dir, leaves) {
+    const t = this.layOut(...dir > 0 ? [this.leaves, leaves] : [leaves, this.leaves]); t.dir = dir; t.key = leaves.map(l => l.i).join(); t.fold.at(dir > 0 ? 0 : 1); return t;
+  }
+  finish(which) {
+    const t = this.turned || this.held; if (!t || which && which !== t) return;
+    this.turned = this.held = null; t.fold.remove(); t.hold.remove(); if (this.spread) this.spread.style.visibility = ''; this.stage.classList.remove('turning');
+  }
+  run(t, to) { this.held = null; this.turned = t; t.fold.go(to).then(ok => ok && this.finish(t)); }
+  place(leaves, from, turned) {
+    if (this.turned) this.finish();
+    const paper = turned && from && this.folds && !this.pulled && this.spread?.childElementCount, key = leaves.map(l => l.i).join(), ready = paper && this.held?.key === key ? this.held : null; if (this.held && !ready) this.finish();
+    if (paper) {
+      const was = this.leaves, prior = this.spread, next = el('div', 'spread'); next.style.visibility = 'hidden'; next.append(...leaves.map(l => l.box)); this.box.append(next);
+      const t = ready || this.lift(from, leaves); if (!ready) this.box.append(t.hold);
+      this.spread = this.flow = next; this.leaves = leaves; this.index = leaves[0].i; prior.remove(); this.stage.classList.add('turning'); this.run(t, from > 0 ? 1 : 0); return was;
+    }
     const old = this.spread, by = this.pulled || 0; this.pulled = 0;
     const next = el('div', 'spread'); next.append(...leaves.map(l => l.box));
     this.spread = this.flow = next; this.leaves = leaves; this.index = leaves[0].i;
@@ -122,7 +173,7 @@ export class Pages extends EventTarget {
   }
   // Gets the pages on both sides ready, so turning is immediate, and lets go of those far away.
   prepare() {
-    clearTimeout(this.pre); const job = this.job, book = this.book;
+    clearTimeout(this.pre); if (this.roll) return; const job = this.job, book = this.book;
     this.pre = setTimeout(async () => {
       await Promise.all(this.leaves.map(l => l.done));
       for (const i of [this.last + 1, this.index - 1]) {
@@ -135,8 +186,10 @@ export class Pages extends EventTarget {
   }
   relayout() {
     if (!this.spread || !this.stage.clientWidth || this.shown !== this.book) return;
-    const box = this.box, f = this.focus || [box.clientWidth / 2, box.clientHeight / 2]; this.focus = null;
+    this.finish(); const box = this.box, { roll, cols } = this, f = this.focus || [box.clientWidth / 2, roll ? 0 : box.clientHeight / 2]; this.focus = null;
     this.anchor = true; this.measure();
+    if (!!roll !== (this.settings.scroll === 'on') || roll && cols !== this.cols) { const now = this.cols; this.cols = cols; const at = this.position(); this.cols = now; this.clear(); box.classList.remove('pan', 'rolls'); return void this.show(at.i, at).catch(console.error); }
+    if (roll) { roll.hold(() => roll.lay(), f); roll.redraw(); roll.state = null; roll.tick(); this.emit('moved'); this.anchor = null; return; }
     if (this.pair(this.index).join() !== this.leaves.map(l => l.i).join()) return void this.show(this.index, this.position());
     // The point in the middle, or under the fingers, stays where it is.
     const before = this.leaves[0].box.getBoundingClientRect(), k = this.now, o = box.getBoundingClientRect(), x = (f[0] + o.left - before.left) / k, y = (f[1] + o.top - before.top) / k;
@@ -144,32 +197,44 @@ export class Pages extends EventTarget {
     const now = this.leaves[0].box.getBoundingClientRect(); box.scrollLeft += now.left + x * this.now - f[0] - o.left; box.scrollTop += now.top + y * this.now - f[1] - o.top;
     this.emit('moved'); this.anchor = null; this.prepare();
   }
-  apply(settings) { const { zoom, fit, view } = this.settings || {}; this.settings = settings; if (zoom !== settings.zoom || fit !== settings.fit || view !== settings.view) this.relayout(); }
+  apply(settings) { const { zoom, fit, view, scroll } = this.settings || {}; this.settings = settings; if (zoom !== settings.zoom || fit !== settings.fit || view !== settings.view || scroll !== settings.scroll) this.relayout(); }
   zoomTo(z, at) { z = Math.round(between(1, z, ZOOM) * 100) / 100; if (z === this.settings.zoom) return; this.focus = at; this.emit('zoom', z); }
 
   /* Moving about */
-  get atStart() { return !this.index; }
-  get atEnd() { return this.last >= this.book.total - 1; }
+  get atStart() { return this.roll ? this.roll.top : !this.index; }
+  get atEnd() { return this.roll ? this.roll.bottom : this.last >= this.book.total - 1; }
   turn(dir, at = {}) {
-    if (!this.flow) return;
+    if (!this.flow) return; if (this.roll) return this.roll.step(dir, !calm());
     // Counts from the page being fetched, so quick presses are not lost.
     const from = this.pair(this.goal ?? this.index), to = dir > 0 ? from.at(-1) + 1 : from[0] - 1;
     if (to < 0 || to >= this.book.total) return;
-    this.show(to, at, dir).catch(e => { if (this.shown === this.book) console.error(e); });
+    this.show(to, at, dir, 450, true).catch(e => { if (this.shown === this.book) console.error(e); });
   }
   // Space and Page Down: the rest of a tall page first, then the next one.
   forth(dir) {
     const b = this.box, room = dir > 0 ? b.scrollHeight - b.clientHeight - b.scrollTop : b.scrollTop;
-    if (this.tall && room > 4) this.scroll(dir * (b.clientHeight - 130)); else this.turn(dir, dir < 0 ? { end: true } : {});
+    if (this.tall && room > 4) this.scroll(dir * (b.clientHeight - 130)); else if (!this.roll) this.turn(dir, dir < 0 ? { end: true } : {});
   }
   scroll(by) { this.box.scrollBy({ top: by, behavior: calm() ? 'auto' : 'smooth' }); }
-  pull(dx) { this.pulled = (dx > 0 ? this.atStart : this.atEnd) ? dx * .25 : dx; this.spread.style.transform = `translateX(${this.pulled}px)`; }
+  pull(dx) {
+    const dir = dx < 0 ? 1 : -1, end = dx > 0 ? this.atStart : this.atEnd; if (this.held && (end || this.held.dir !== dir)) this.finish();
+    if (!end && this.folds && !this.pulled) {
+      // Only when the next page is ready; otherwise the page slides with the finger.
+      const leaves = this.held ? null : this.pair(dir > 0 ? this.last + 1 : this.index - 1).map(i => this.kept.get(i)?.got);
+      if (this.held || leaves.every(l => l?.canvas && !l.task)) {
+        if (!this.held) { this.finish(); const t = this.lift(dir, leaves); this.held = t; this.box.append(t.hold); this.spread.style.visibility = 'hidden'; this.stage.classList.add('turning'); }
+        const far = Math.min(1, Math.abs(dx) / 2 / this.held.span); this.held.fold.at(dir > 0 ? far : 1 - far); return;
+      }
+    }
+    this.pulled = (dx > 0 ? this.atStart : this.atEnd) ? dx * .25 : dx; this.spread.style.transform = `translateX(${this.pulled}px)`;
+  }
   settle() {
+    if (this.held) return this.run(this.held, this.held.dir > 0 ? 0 : 1);
     const by = this.pulled; this.pulled = 0; if (!this.spread) return; this.spread.style.transform = '';
     if (by && !calm()) this.spread.animate({ transform: [`translateX(${by}px)`, 'none'] }, { duration: 380, easing: GLIDE });
   }
   // Follows the slider. Only the newest wish counts.
-  browse(at) { this.wish = at; return this.chasing ? this.hop : this.hop = this.chase(); }
+  browse(at) { if (this.roll) { this.roll.go(at.i); this.emit('moved'); return Promise.resolve(); } this.finish(); this.wish = at; return this.chasing ? this.hop : this.hop = this.chase(); }
   async chase() {
     const book = this.book; this.chasing = true;
     try { while (this.wish && this.shown === book) { const { i } = this.wish; this.wish = null; if (this.pair(i)[0] !== this.index) await this.show(i, {}, i > this.index ? 1 : -1, 160); } } finally { this.chasing = false; }
@@ -194,8 +259,8 @@ export class Pages extends EventTarget {
     return hit;
   }
   tocIndex() { return this.entryAt({ i: this.last }); }
-  position() { const b = this.box; return { i: this.index, ...this.tall && b.scrollTop > 4 ? { y: b.scrollTop / b.scrollHeight } : {} }; }
-  progress() { return this.atStart && !this.atEnd ? 0 : (this.last + 1) / this.book.total; }
+  position() { const b = this.box; if (this.roll) return this.roll.place(); return { i: this.index, ...this.tall && b.scrollTop > 4 ? { y: b.scrollTop / b.scrollHeight } : {} }; }
+  progress() { if (this.roll?.bottom) return 1; return this.atStart && !this.atEnd ? 0 : (this.last + 1) / this.book.total; }
 
   /* Places in the text. Each page counts its own characters. */
   shows(i) { return this.leaves.some(l => l.i === i); }
@@ -233,9 +298,9 @@ export class Pages extends EventTarget {
     return null;
   }
   passage(s, i) { const l = this.at(i), b = l?.blocks.find(b => s >= b[0] && s < b[1]); return b ? tidy(l.text.slice(...b)).slice(0, 4000) : ''; }
-  pageText() { return this.leaves.map(l => tidy(l.text)).join('\n\n'); }
+  pageText() { const on = this.pair(this.index); return this.leaves.filter(l => !this.roll || on.includes(l.i)).map(l => tidy(l.text)).join('\n\n'); }
   setMarks(marks, active) {
-    this.marks = marks.filter(m => this.shows(m.i));
+    this.every = marks; this.marks = marks.filter(m => this.shows(m.i));
     const reg = CSS.highlights; if (!reg || !this.flow) return;
     reg.clear();
     const paint = (name, list, level) => {
@@ -249,7 +314,7 @@ export class Pages extends EventTarget {
   // Where a passage sits, in window coordinates, as if the page had finished sliding.
   spot(s, e, i) {
     const l = this.at(i), rs = l ? this.rects(l, s, e) : []; if (!rs.length) return null;
-    const now = l.box.getBoundingClientRect(), b = this.box.getBoundingClientRect(), dx = b.left + this.spread.offsetLeft + l.box.offsetLeft - this.box.scrollLeft - now.left;
+    const now = l.box.getBoundingClientRect(), b = this.box.getBoundingClientRect(), dx = this.roll ? 0 : b.left + this.spread.offsetLeft + l.box.offsetLeft - this.box.scrollLeft - now.left;
     return { x: (Math.min(...rs.map(r => r.left)) + Math.max(...rs.map(r => r.right))) / 2 + dx, top: Math.min(...rs.map(r => r.top)), bottom: Math.max(...rs.map(r => r.bottom)) };
   }
   // Scrolls a zoomed page until a passage is in view.
@@ -269,7 +334,7 @@ export class Pages extends EventTarget {
       if (this.marking) { const l = this.under(fx, fy), s = l && this.sentenceAt(l, fx, fy); if (s) this.emit('pick', s); return; }
     }
     const w = this.stage.clientWidth;
-    if (x < w * .3) this.turn(-1); else if (x > w * .7) this.turn(1); else this.emit('middle');
+    if (this.roll) this.emit('middle'); else if (x < w * .3) this.turn(-1); else if (x > w * .7) this.turn(1); else this.emit('middle');
   }
   under(x, y) { return this.leaves.find(l => { const r = l.box.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }); }
   bind() {
@@ -288,13 +353,14 @@ export class Pages extends EventTarget {
         if (p.quote) this.emit('pick', p);
       }, 300);
     });
-    box.addEventListener('scroll', () => { cancelAnimationFrame(this.sf); this.sf = requestAnimationFrame(() => { if (this.flow) this.emit('scrolled'); }); }, { passive: true });
+    box.addEventListener('scroll', () => { cancelAnimationFrame(this.sf); this.sf = requestAnimationFrame(() => { if (this.flow) this.emit(this.roll?.tick() ? 'moved' : 'scrolled'); }); }, { passive: true });
 
     let quiet = 0, moved = 0;
     box.addEventListener('wheel', e => {
       if (!this.flow) return;
       const o = box.getBoundingClientRect();
       if (e.ctrlKey) { e.preventDefault(); this.zoomTo(this.settings.zoom * Math.exp(-between(-40, e.deltaY, 40) / 100), [e.clientX - o.left, e.clientY - o.top]); return; }
+      if (this.roll) return;
       const down = Math.abs(e.deltaY) >= Math.abs(e.deltaX), delta = down ? e.deltaY : e.deltaX, now = Date.now();
       if (this.pan && (down ? this.tall : this.broad)) {
         const [at, end] = down ? [box.scrollTop, box.scrollHeight - box.clientHeight] : [box.scrollLeft, box.scrollWidth - box.clientWidth];
@@ -316,7 +382,7 @@ export class Pages extends EventTarget {
     }, { passive: true });
     box.addEventListener('touchmove', e => {
       if (pinch && e.touches.length === 2) { e.preventDefault(); const z = pinch.z * apart(e.touches) / pinch.d, at = pinch.at; cancelAnimationFrame(this.pf); this.pf = requestAnimationFrame(() => { if (this.flow) this.zoomTo(z, at); }); return; }
-      if (x == null || !this.flow || this.broad || !free()) return;
+      if (x == null || !this.flow || this.roll || this.broad || !free()) return;
       const dx = e.touches[0].clientX - x, dy = e.touches[0].clientY - y;
       if (!pulling && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) pulling = true;
       if (pulling) { e.preventDefault(); this.pull(dx); }

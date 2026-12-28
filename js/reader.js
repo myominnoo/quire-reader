@@ -1,5 +1,6 @@
 import { resolve } from './epub.js';
 import { calm, GLIDE } from './motion.js';
+import { Fold, sheet } from './turn.js';
 // Lays one chapter at a time out in CSS columns inside a script-free iframe.
 const SHELL = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; media-src blob: data:; font-src blob: data:; style-src 'unsafe-inline'"><style id="book"></style><style id="user"></style></head><body></body></html>`;
 
@@ -23,7 +24,8 @@ export class Reader extends EventTarget {
     this.frame.title = 'Book page';
     this.ready = new Promise(ok => this.frame.addEventListener('load', ok, { once: true }));
     this.frame.srcdoc = SHELL;
-    stage.append(this.frame);
+    // The page is a sheet of paper as large as the stage, so all of it can be turned.
+    this.main = sheet('main'); this.main.in.append(this.frame); this.copies = []; stage.append(this.main.out);
     new ResizeObserver(() => { clearTimeout(this.rt); this.rt = setTimeout(() => this.relayout(), 120); }).observe(stage);
   }
   // count: what 'counted' reported for this book last time, if anything.
@@ -35,7 +37,7 @@ export class Reader extends EventTarget {
     await this.show(Math.min(pos?.i || 0, book.spine.length - 1), pos || {});
   }
   // Steps aside while a PDF is open.
-  retire() { this.job++; clearTimeout(this.ct); this.flow = this.shown = null; this.frame.hidden = true; }
+  retire() { this.finish(); this.job++; clearTimeout(this.mt); clearTimeout(this.ct); this.flow = this.shown = null; this.frame.hidden = true; }
   bind() {
     const d = this.doc;
     d.addEventListener('click', e => {
@@ -48,11 +50,11 @@ export class Reader extends EventTarget {
       }
       if (d.getSelection().isCollapsed) this.tap(e.clientX + this.frame.offsetLeft, e.clientX, e.clientY);
     });
-    this.stage.addEventListener('click', e => { if (this.flow && e.target === this.stage) this.tap(e.clientX - this.stage.getBoundingClientRect().left); });
+    this.stage.addEventListener('click', e => { if (this.flow && (e.target === this.stage || e.target === this.main.in)) this.tap(e.clientX - this.stage.getBoundingClientRect().left); });
     for (const t of [d, this.stage]) {
       // The page follows the finger, then turns or springs back.
       let x, y, began, pulling = false, wait = 0;
-      t.addEventListener('touchstart', e => { if (pulling) this.settle(); pulling = false; began = e.timeStamp; x = e.touches.length === 1 ? e.touches[0].clientX : null; y = e.touches[0].clientY; }, { passive: true });
+      t.addEventListener('touchstart', e => { if (pulling) this.release(); pulling = false; began = e.timeStamp; x = e.touches.length === 1 ? e.touches[0].clientX : null; y = e.touches[0].clientY; }, { passive: true });
       t.addEventListener('touchmove', e => {
         if (x == null || !this.flow || !d.getSelection().isCollapsed) return;
         const dx = e.touches[0].clientX - x, dy = e.touches[0].clientY - y;
@@ -64,9 +66,9 @@ export class Reader extends EventTarget {
         pulling = false;
         const dx = e.changedTouches[0].clientX - x, quick = Math.abs(dx) / Math.max(1, e.timeStamp - began) > .3, page = this.page;
         if (d.getSelection().isCollapsed && Math.abs(dx) > (quick ? 24 : 70)) this.turn(dx < 0 ? 1 : -1);
-        if (page === this.page && !this.busy) this.settle();
+        if (page === this.page && !this.busy) this.release();
       }, { passive: true });
-      t.addEventListener('touchcancel', () => { if (pulling) { pulling = false; this.settle(); } }, { passive: true });
+      t.addEventListener('touchcancel', () => { if (pulling) { pulling = false; this.release(); } }, { passive: true });
       t.addEventListener('wheel', e => {
         if (e.ctrlKey || !this.flow) return;
         e.preventDefault();
@@ -106,16 +108,17 @@ export class Reader extends EventTarget {
     this.show(i, { hash: r.hash });
   }
   // at: { c: character offset } | { hash } | { end } | { frac }
-  async show(i, at = {}) {
-    const job = ++this.job;
+  // quiet: a turning page covers the change of chapter, so nothing needs to fade.
+  async show(i, at = {}, quiet = false) {
+    const job = ++this.job; if (!quiet) this.finish();
     if (i !== this.index || this.shown !== this.book) {
-      this.dispatchEvent(new Event('loading'));
+      if (!quiet) this.dispatchEvent(new Event('loading'));
       // The old page fades before the new one takes its place.
-      const fade = this.shown === this.book && !calm() ? new Promise(ok => setTimeout(ok, 110)) : null;
+      const fade = !quiet && this.shown === this.book && !calm() ? new Promise(ok => setTimeout(ok, 110)) : null;
       const ch = await this.book.chapter(i); await fade;
       if (job !== this.job) return;
       const d = this.doc;
-      this.flow = this.fill(d, ch); this.index = i; this.shown = this.book; this.page = 0;
+      this.flow = this.fill(d, ch); this.stamp = {}; this.index = i; this.shown = this.book; this.page = 0;
       this.layout();
       await Promise.race([Promise.all([d.fonts.ready, ...[...d.images].map(m => m.decode().catch(() => {}))]), new Promise(r => setTimeout(r, 2500))]);
       if (job !== this.job) return;
@@ -198,7 +201,7 @@ export class Reader extends EventTarget {
   entryAt({ i, p }) { return this.book.toc.findLastIndex((t, k) => t.index >= 0 && (t.index < i || t.index === i && (t.hash ? this.count.toc[k] ?? Infinity : 0) <= p)); }
   // Slides towards a page while the slider moves. Only the newest wish counts, so a fast drag never queues chapters.
   browse(at) {
-    this.wish = at;
+    this.finish(); this.wish = at;
     return this.chasing ? this.hop : this.hop = this.chase();
   }
   async chase() {
@@ -217,8 +220,8 @@ export class Reader extends EventTarget {
   /* Text positions: offsets count characters through the chapter's text nodes. */
   get text() { return this.flow.textContent; }
   offset(node, o) { const r = this.doc.createRange(); r.setStart(this.flow, 0); r.setEnd(node, o); return r.toString().length; }
-  range(s, e) {
-    const w = this.doc.createTreeWalker(this.flow, 4), r = this.doc.createRange(); let n, at = 0, begun;
+  range(s, e, flow = this.flow) {
+    const doc = flow.ownerDocument, w = doc.createTreeWalker(flow, 4), r = doc.createRange(); let n, at = 0, begun;
     while ((n = w.nextNode())) {
       const end = at + n.data.length;
       if (!begun && s < end) { r.setStart(n, s - at); begun = true; }
@@ -258,11 +261,17 @@ export class Reader extends EventTarget {
   // Paints with the CSS Highlight API, so the book's own markup is never touched.
   setMarks(marks, active) {
     this.marks = marks.filter(m => m.i === this.index);
-    const win = this.frame.contentWindow, reg = win.CSS?.highlights;
-    if (!reg || !this.flow) return;
+    if (!this.flow) return; this.active = active; this.tint(this.frame, this.flow);
+    for (const c of this.copies) if (this.good(c)) this.tintCopy(c);
+  }
+  // Only when something changed: finding the places again takes time in a long chapter.
+  tintCopy(c) { const key = JSON.stringify(this.marks.map(m => [m.s, m.e, m.color, !!m.note])); if (c.tint === key) return; c.tint = key; this.active = null; this.tint(c.frame, c.flow); }
+  tint(frame, flow) {
+    const { active } = this, win = frame.contentWindow, reg = win.CSS?.highlights;
+    if (!reg) return;
     reg.clear();
     const paint = (name, list, level) => {
-      const rs = list.map(m => this.range(m.s, m.e)).filter(Boolean);
+      const rs = list.map(m => this.range(m.s, m.e, flow)).filter(Boolean);
       if (rs.length) { const h = new win.Highlight(...rs); h.priority = level; reg.set(name, h); }
     };
     for (const c of COLORS) paint('q-' + c, this.marks.filter(m => m.color === c), 0);
@@ -308,7 +317,7 @@ export class Reader extends EventTarget {
   relayout() {
     if (!this.flow || !this.stage.clientWidth) return;
     // Hold on to the anchor so repeated resizing does not drift through the book.
-    const at = this.anchor ??= this.charAtPage();
+    this.finish(); const at = this.anchor ??= this.charAtPage();
     this.layout(); this.page = at ? this.pageAtChar(at) : 0; this.paint(true);
   }
   apply(settings) { this.anchor ??= this.flow ? this.charAtPage() : 0; this.settings = settings; this.relayout(); }
@@ -348,18 +357,92 @@ export class Reader extends EventTarget {
     this.flow.style.transform = `translateX(${by - this.page * this.step}px)`;
   }
   pull(dx) {
-    const end = dx > 0 ? this.atStart : this.atEnd;
+    const end = dx > 0 ? this.atStart : this.atEnd, dir = dx < 0 ? 1 : -1;
+    if (this.held && (end || this.held.dir !== dir)) this.finish();
+    if (!end && this.armed) {
+      this.held ??= this.lift(dir); const far = Math.min(1, Math.abs(dx) / 2 / this.held.span);
+      return this.held.fold.at(dir > 0 ? far : 1 - far);
+    }
     this.settle(false, end ? dx * .25 : dx);
   }
+  release() { const h = this.held; if (!h) return this.settle(); this.held = null; this.turned = h; h.fold.go(h.dir > 0 ? 0 : 1).then(ok => ok && this.finish(h)); }
+
+  /* Turning. Copies of the chapter show the page that leaves while the real one shows the page that comes. */
+  get folds() { return this.settings.turn !== 'slide' && !calm(); }
+  good(c) { return c?.ok && c.stamp === this.stamp && c.css === this.css; }
+  get armed() { return this.folds && !!this.flow && [...Array(this.cols).keys()].every(k => this.good(this.copies[k])); }
+  pose(c, page) { c.flow.style.transform = `translateX(${-page * this.step}px)`; }
+  // Makes the copies match the page, once it has been still for a moment.
+  reflect() {
+    clearTimeout(this.mt); if (!this.folds || this.armed) return;
+    this.mt = setTimeout(() => this.match().catch(console.error), 90);
+  }
+  async match() {
+    for (let k = 0; k < this.cols; k++) {
+      let c = this.copies[k];
+      if (!c) {
+        c = this.copies[k] = sheet('twin'); const f = c.frame = document.createElement('iframe'); f.tabIndex = -1; f.srcdoc = SHELL; c.out.inert = true; c.out.setAttribute('aria-hidden', 'true'); c.in.append(f);
+        c.ready = new Promise(ok => f.addEventListener('load', ok, { once: true })); this.stage.prepend(c.out);
+      }
+      await c.ready; if (!this.flow || this.turned || this.held || this.busy) return;
+      if (this.good(c)) continue;
+      const d = c.frame.contentDocument, { stamp, css, flow } = this;
+      Object.assign(c.frame.style, { width: this.frame.style.width, height: this.frame.style.height }); d.getElementById('user').textContent = css;
+      if (c.stamp !== stamp) {
+        c.ok = false; for (const a of [...d.body.attributes]) d.body.removeAttribute(a.name); for (const a of this.doc.body.attributes) d.body.setAttribute(a.name, a.value);
+        d.documentElement.lang = this.doc.documentElement.lang; d.getElementById('book').textContent = this.doc.getElementById('book').textContent;
+        c.flow = d.importNode(flow, true); c.flow.style.transition = 'none'; d.body.replaceChildren(c.flow); c.tint = null; c.stamp = stamp;
+        await Promise.race([Promise.all([d.fonts.ready, ...[...d.images].map(m => m.decode().catch(() => {}))]), new Promise(r => setTimeout(r, 2500))]);
+        if (this.stamp !== stamp) return this.reflect(); c.ok = true;
+      }
+      c.css = css; if (this.css !== css) return this.reflect();
+      this.pose(c, this.page); if (this.marks) this.tintCopy(c);
+    }
+  }
+  // Sets the sheets out for a turn, without moving anything yet.
+  lift(dir) {
+    this.finish(); const two = this.cols === 2, next = this.page + dir, inside = next >= 0 && next < this.pages, [old, other] = this.copies, W = this.stage.clientWidth;
+    this.pose(old, this.page);
+    if (inside) { this.flow.style.transition = 'none'; this.flow.style.transform = `translateX(${-next * this.step}px)`; } else this.main.out.classList.add('blank');
+    let back = other;
+    // The other side of the paper: the next page when two are open, otherwise nothing.
+    if (two) { back.out.classList.toggle('blank', dir > 0 && !inside); this.pose(other, dir > 0 && inside ? next : this.page); }
+    else { back = this.plain ??= sheet('verso'); this.stage.append(back.out); }
+    this.stage.classList.add('turning');
+    const span = two ? W / 2 : W, fold = new Fold({ root: this.stage, front: dir > 0 ? old : this.main, under: dir > 0 ? this.main : old, back, width: W, span }); fold.at(dir > 0 ? 0 : 1);
+    return { dir, inside, fold, span };
+  }
+  // Ends a turn at once, or tidies up after one.
+  finish(which) {
+    const t = this.turned || this.held; if (!t || which && which !== t) return;
+    this.turned = this.held = null; t.fold.remove(); this.plain?.out.remove(); this.stage.classList.remove('turning');
+    this.main.out.classList.remove('blank'); this.copies.forEach(c => { c.out.classList.remove('blank'); c.out.getAnimations().forEach(a => a.cancel()); });
+    if (this.flow && !this.busy) this.settle(false); this.reflect();
+  }
+  async leaf(dir) {
+    const t = this.held?.dir === dir ? this.held : this.lift(dir); this.held = null; this.turned = t;
+    if (t.inside) { this.page += dir; this.paint(); }
+    else {
+      this.busy = true;
+      try { await this.show(this.index + dir, dir < 0 ? { end: true } : {}, true); } catch (e) { this.busy = false; this.finish(t); throw e; } finally { this.busy = false; }
+      if (this.turned !== t) return; this.main.out.classList.remove('blank');
+    }
+    if (!await t.fold.go(dir > 0 ? 1 : 0) || this.turned !== t) return;
+    // A new chapter's left page was not ready for the back of the paper, so its words fade in there.
+    if (this.cols === 2 && dir > 0 && !t.inside) await this.copies[1].out.animate({ opacity: [1, 0] }, { duration: 200, fill: 'forwards' }).finished.then(a => { this.finish(t); a.cancel(); }, () => {});
+    this.finish(t);
+  }
   paint(keep, slide = false) {
-    if (!keep) this.anchor = null;
+    if (!keep) this.anchor = null; this.reflect();
     this.page = this.clamp(this.page);
     this.settle(slide);
     this.dispatchEvent(new Event('moved'));
   }
   turn(dir) {
     if (!this.flow || this.busy) return;
-    const p = this.page + dir;
+    const p = this.page + dir, more = p >= 0 && p < this.pages || this.index + dir >= 0 && this.index + dir < this.book.spine.length;
+    if (more && this.armed) return void this.leaf(dir).catch(console.error);
+    this.finish();
     if (p >= 0 && p < this.pages) { this.page = p; this.paint(false, true); return; }
     const i = this.index + dir;
     if (i < 0 || i >= this.book.spine.length) return;

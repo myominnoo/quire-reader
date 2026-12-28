@@ -42,12 +42,17 @@ input.onkeydown = e => {
 list.onclick = e => choose(e.target.closest('[role=option]')); list.onpointermove = e => { const k = options().indexOf(e.target.closest('[role=option]')); if (k >= 0 && k !== at) mark(k, false); };
 box.addEventListener('toggle', e => { if (e.newState === 'closed') { from?.setAttribute('aria-expanded', false); if (!document.activeElement || document.activeElement === document.body || box.contains(document.activeElement)) from?.focus({ preventScroll: true }); } });
 
+// Puts an open list below its button, or above when there is more room there.
+export function place(list, anchor, width, height) {
+  const r = anchor.getBoundingClientRect(), w = Math.min(width, innerWidth - 24), below = innerHeight - r.bottom - 20, above = r.top - 20, up = below < Math.min(300, height) && above > below;
+  Object.assign(list.style, { width: w + 'px', left: Math.max(12, Math.min(innerWidth - w - 12, r.left)) + 'px', maxHeight: Math.min(height, Math.max(220, up ? above : below)) + 'px', top: up ? 'auto' : Math.min(r.bottom + 8, innerHeight - Math.min(height, 220) - 12) + 'px', bottom: up ? innerHeight - r.top + 8 + 'px' : 'auto', transformOrigin: up ? '50% 100%' : '50% 0' });
+}
+
 // anchor: the button it opens from. onPick(folder) runs only when a different folder is chosen.
 export function pickFolder(anchor, { folders, current = '', onPick }) {
   // The top layer keeps it above the page, but only a child of an open dialog can be used while the dialog is.
   (anchor.closest('dialog') || document.body).append(box); from = anchor; dirs = folders; now = current; take = onPick; input.value = ''; draw();
   box.showPopover(); from.setAttribute('aria-expanded', true);
-  const r = anchor.getBoundingClientRect(), w = Math.min(anchor.classList.contains('choice') ? Math.max(340, r.width) : 340, innerWidth - 24), below = innerHeight - r.bottom - 20, above = r.top - 20, up = below < 300 && above > below;
-  Object.assign(box.style, { width: w + 'px', left: Math.max(12, Math.min(innerWidth - w - 12, r.left)) + 'px', maxHeight: Math.min(420, Math.max(220, up ? above : below)) + 'px', top: up ? 'auto' : Math.min(r.bottom + 8, innerHeight - 232) + 'px', bottom: up ? innerHeight - r.top + 8 + 'px' : 'auto', transformOrigin: up ? '50% 100%' : '50% 0' });
+  place(box, anchor, anchor.classList.contains('choice') ? Math.max(340, anchor.offsetWidth) : 340, 420);
   input.focus(); mark(at);
 }

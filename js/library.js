@@ -4,9 +4,11 @@ import { rich } from './text.js';
 import { flip } from './motion.js';
 import { ask } from './dialog.js';
 import * as prefs from './prefs.js';
-import { entry } from './vault.js';
+import { entry, note } from './vault.js';
 import { subject, isDewey } from './dewey.js';
 import { pickFolder } from './picker.js';
+import { menu } from './menu.js';
+import * as shelf from './shelf.js';
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text || '' });
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
@@ -105,7 +107,7 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast, organ
   function draw() {
     sidebar();
     const q = view.q.trim().toLowerCase(), inNotes = view.place === 'notes', tidying = view.place === 'organise', dir = view.place.startsWith('dir:') ? view.place.slice(4) : null;
-    const list = inNotes || tidying ? [] : items.filter(b => (dir == null || b.path?.startsWith(dir)) && (view.status === 'all' || (view.status === 'done' ? b.pct >= .995 : b.begun && b.pct < .995)) && (!q || has(q, b.title, b.author, b.path, b.info.summary, b.info.year, subject(b.ddc), b.lang)));
+    const list = inNotes || tidying ? [] : items.filter(b => (dir == null || b.path?.startsWith(dir)) && (view.status === 'all' || stateOf(b) === view.status) && (!q || has(q, b.title, b.author, b.path, b.info.summary, b.info.year, subject(b.ddc), b.lang)));
     const by = { recent: (a, b) => b.when - a.when, author: (a, b) => natural(a.author || '\uffff', b.author || '\uffff'), title: () => 0, subject: (a, b) => (a.ddc || '999').localeCompare(b.ddc || '999') }[view.sort];
     list.sort((a, b) => by(a, b) || natural(a.title, b.title));
     const bare = !items.length && !folder.busy();
@@ -115,6 +117,19 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast, organ
     $('#none').textContent = say; $('#none').hidden = !say;
     if (inNotes || q && !tidying) allNotes(q, inNotes); else { $('#all-notes').hidden = true; }
   }
+  /* Not started, Reading or Finished: worked out from the reading place, unless the reader has said otherwise (mark). */
+  const STATES = [{ value: 'new', icon: 'circle', name: 'Not started', hint: 'Opens at the beginning' }, { value: 'reading', icon: 'book-open', name: 'Reading', hint: 'Keeps your place' }, { value: 'done', icon: 'circle-check', name: 'Finished', hint: 'Keeps your place' }];
+  const stateOf = b => b.info.mark || (b.pct >= .995 ? 'done' : b.begun ? 'reading' : 'new');
+  async function setState(b, value) {
+    if (!b.rec && !await folder.ready()) return;
+    const was = Object.fromEntries(['mark', 'pos', 'pct', 'opened'].map(k => [k, b.info[k] ?? null])), put = async change => {
+      // A folder book that was never opened has no fingerprint yet, so it is found by its path.
+      if (b.id) await shelf.patch(b.id, change); else note(b.path, change);
+      await refresh(); tiles.get(b.key)?.querySelector('.state')?.focus({ preventScroll: true });
+    };
+    await put(value === 'new' ? { mark: null, pos: null, pct: 0, opened: 0 } : { mark: value });
+    toast(`Marked as ${STATES.find(s => s.value === value).name.toLowerCase()}.`, { label: 'Undo', run: () => put(was).catch(e => { console.error(e); toast(e.message); }) });
+  }
   function tile(b) {
     const li = el('li'), open = el('button', 'open'); let cover; li.dataset.key = b.key;
     if (b.cover) {
@@ -123,9 +138,13 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast, organ
     } else cover = drawn(b.title, b.author);
     const kind = KINDS[b.type];
     open.title = [b.title, b.author, [kind.name, b.info.year, subject(b.ddc)].filter(Boolean).join(', '), b.info.summary].filter(Boolean).join('\n'); open.setAttribute('aria-label', [b.title, b.author, kind.name].filter(Boolean).join(', '));
-    const bar = el('progress'); bar.value = b.pct; bar.setAttribute('aria-label', 'Read');
+    const bar = el('progress'); bar.value = stateOf(b) === 'done' ? 1 : b.pct; bar.setAttribute('aria-label', 'Read');
     const about = el('div', 'about'), type = el('span'); type.innerHTML = `<svg aria-hidden="true"><use href="#i-${kind.icon}"/></svg>${kind.name}`; type.setAttribute('aria-hidden', true);
-    about.append(type, bar); open.append(cover); li.append(open, about);
+    about.append(type, bar);
+    if (b.rec || folder.root() && !b.file?.shut) {
+      const now = STATES.find(s => s.value === stateOf(b)), set = el('button', 'state ' + now.value); set.innerHTML = `<svg aria-hidden="true"><use href="#i-${now.icon}"/></svg>`; set.title = `${now.name}. Change`; set.setAttribute('aria-label', `${b.title}: ${now.name}. Change`); set.setAttribute('aria-haspopup', 'menu');
+      set.onclick = () => menu(set, { label: 'Reading status', options: STATES, current: now.value, onPick: v => setState(b, v).catch(e => { console.error(e); toast(e.message); }) }); about.append(set);
+    } open.append(cover); li.append(open, about);
     if (b.file?.error && !b.rec) { open.disabled = true; li.append(el('p', 'error', b.file.error)); }
     open.onclick = () => { clicked = open.firstChild; return b.rec ? openId(b.rec.id) : folder.open(b.file).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); }); };
     if (b.rec) {
