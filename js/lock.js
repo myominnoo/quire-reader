@@ -1,11 +1,11 @@
 // The reading lock. Pages still turn, and nothing else answers until the Unlock button is held down for a second.
 // It guards against stray taps and keys. A web page cannot stop someone from switching to another app.
 const $ = s => document.querySelector(s), root = document.documentElement, HOLD = 1000;
-const HIDE = ['#reader>header', '#dock', '#side', '#need', '#margin', '#contents', '#type', '#zooms', '#mark'];
+const HIDE = ['#reader>header', '#dock', '#side', '#need', '#margin', '#contents', '#type', '#zooms', '#focus', '#mark'];
 
 export function initLock({ reader, before, after }) {
   const b = $('#unlock'), ring = b.querySelector('circle'); let on = false, filled = null, timer, idle, awake = null, ours = false, handled = false;
-  const show = () => { b.classList.add('near'); clearTimeout(idle); idle = setTimeout(() => b.classList.remove('near'), 2600); };
+  const show = () => { if (!on) return; b.classList.add('near'); clearTimeout(idle); idle = setTimeout(() => b.classList.remove('near'), 2600); };
   // Keeps the screen lit. The browser drops this whenever the page is hidden.
   const wake = async () => { try { const w = await navigator.wakeLock?.request('screen'); if (on) awake = w; else w?.release(); } catch {} };
   async function lock() {
@@ -17,7 +17,7 @@ export function initLock({ reader, before, after }) {
   }
   function unlock() {
     if (!on) return; on = false; let go = false; release(); clearTimeout(idle); reader.locked = false; root.classList.remove('locked'); b.hidden = true;
-    for (const s of HIDE) $(s).inert = ['#contents', '#type', '#zooms'].includes(s);
+    for (const s of HIDE) $(s).inert = ['#contents', '#type', '#zooms', '#focus'].includes(s);
     awake?.release().catch(() => {}); awake = null; navigator.keyboard?.unlock?.(); go = ours && document.fullscreenElement; ours = false; if (go) document.exitFullscreen().catch(() => {});
     after();
   }

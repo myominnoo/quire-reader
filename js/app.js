@@ -15,6 +15,9 @@ import { swap, shift, glide } from './motion.js';
 import { mac, mod, named } from './shortcuts.js';
 import { initSettings } from './settings.js';
 import { initLock } from './lock.js';
+import { initTime } from './timepage.js';
+import { initFocus } from './focus.js';
+import * as time from './time.js';
 import { initBridge, sharePage, sync } from './bridge.js';
 
 const $ = s => document.querySelector(s), root = document.documentElement;
@@ -78,7 +81,7 @@ const light = pick => swap('light', () => set({ theme: pick() })).catch(fail);
 document.querySelectorAll('[data-light]').forEach(b => b.onclick = () => light(() => { const all = ['light', 'sepia', 'dark']; return all[(all.indexOf(settings.theme) + 1) % 3]; }));
 
 /* Panels */
-const panels = { '#contents': '#b-toc', '#type': '#b-type', '#zooms': '#b-zoom' };
+const panels = { '#contents': '#b-toc', '#type': '#b-type', '#zooms': '#b-zoom', '#focus': '#b-focus' };
 function panel(id) {
   let closed;
   for (const [p, b] of Object.entries(panels)) {
@@ -89,13 +92,13 @@ function panel(id) {
   closed?.focus();
   if (id === '#contents') $('#toc [aria-current]')?.scrollIntoView({ block: 'center' });
 }
-$('#b-toc').onclick = () => panel('#contents'); $('#b-type').onclick = () => panel('#type'); $('#b-zoom').onclick = () => panel('#zooms');
+$('#b-toc').onclick = () => panel('#contents'); $('#b-type').onclick = () => panel('#type'); $('#b-zoom').onclick = () => panel('#zooms'); $('#b-focus').onclick = $('#type-focus').onclick = () => { goalpage.line(); panel('#focus'); };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => panel());
 $('#stage').addEventListener('click', () => panel());
 // The space around the page turns pages too.
 $('#reader').onclick = e => {
   if (e.target !== $('#reader')) return;
-  if (document.querySelector('#contents.on,#type.on,#zooms.on')) return panel();
+  if (document.querySelector('#contents.on,#type.on,#zooms.on,#focus.on')) return panel();
   const r = $('#stage').getBoundingClientRect(); reader.tap(e.clientX < r.left + r.width / 2 ? 0 : r.width);
 };
 
@@ -157,7 +160,7 @@ async function openBook(id) {
     if (job !== opening) return;
     await notes.load();
     if (sideTab() === 'ask') chat.link();
-    shelf.patch(id, { opened: Date.now() });
+    shelf.patch(id, { opened: Date.now() }); time.begin(id, rec.title || b.title); time.reached(reader.progress(), 0);
     if (wanted?.book === id) { const n = wanted.note; wanted = null; await notes.go(n); }
   } catch (e) { if (job === opening) { leave(); fail(e); } }
 }
@@ -165,6 +168,7 @@ function fail(e) { console.error(e); toast(e.message || 'Something went wrong wi
 function mark(pos) { back = pos; $('#undo').hidden = false; }
 function jump(go) { mark(reader.position()); return go().catch(fail); }
 function leave() {
+  time.end();
   lock.unlock();
   const id = bookId; browsing = null; bubble.hidden = true; $('#stage').classList.remove('browsing'); save(); notes.close(); chat.reset(); const job = ++opening; reader.job++; panel(); book?.close(); book = bookId = null; reader.shown = null;
   document.title = 'Quire Reader';
@@ -187,13 +191,13 @@ reader.addEventListener('loading', () => $('#stage').classList.add('busy'));
 reader.addEventListener('moved', () => {
   $('#stage').classList.remove('busy'); $('#wait').hidden = true;
   const k = reader.tocIndex();
-  scale();
+  scale(); time.reached(reader.progress(), (reader.last - reader.index + 1 || 2) / (+slider.max + 1)); focus.turned();
   $('#prev').disabled = reader.atStart; $('#next').disabled = reader.atEnd;
   [...$('#toc').children].forEach((li, i) => i === k ? li.firstChild.setAttribute('aria-current', 'true') : li.firstChild.removeAttribute('aria-current'));
   $('#chapter').textContent = book?.toc[k]?.label || '';
   clearTimeout(st); st = setTimeout(save, 400);
 });
-reader.addEventListener('scrolled', () => { clearTimeout(st); st = setTimeout(save, 400); });
+reader.addEventListener('scrolled', () => { time.stir(); clearTimeout(st); st = setTimeout(save, 400); });
 reader.addEventListener('jump', e => mark(e.detail));
 reader.addEventListener('middle', () => panel());
 reader.addEventListener('key', e => keys(e.detail));
@@ -270,6 +274,7 @@ function highlight() {
 $('#colors').addEventListener('click', e => { const c = e.target.closest('[data-color]')?.dataset.color; if (c) { settings.color = c; prefs.save('reading', settings); } });
 
 function keys(e) {
+  time.stir();
   if (e.defaultPrevented || e.isComposing) return;
   const key = named(e), at = e.target, find = () => { $('#find').focus(); $('#find').select(); };
   const typing = /^(input|textarea|select|option)$/.test(at.localName), sliding = typing && at.type === 'range';
@@ -302,9 +307,9 @@ function keys(e) {
   else {
     const turn = d => () => reader.turn(d), on = d => () => reader.forth(d), up = d => reader.tall && (() => reader.scroll(d * 90)), step = d => e.shiftKey ? String(at.ownerDocument?.getSelection() || '') ? null : () => chapter(d) : turn(d);
     // Inside a panel these scroll it, as they do anywhere else.
-    const page = at.closest?.('#side,#contents,#type,#zooms') ? {} : { PageDown: on(1), PageUp: on(-1), ArrowDown: up(1), ArrowUp: up(-1), ' ': at.closest?.('button') ? null : on(e.shiftKey ? -1 : 1), Home: () => ends(false), End: () => ends(true) };
+    const page = at.closest?.('#side,#contents,#type,#zooms,#focus') ? {} : { PageDown: on(1), PageUp: on(-1), ArrowDown: up(1), ArrowUp: up(-1), ' ': at.closest?.('button') ? null : on(e.shiftKey ? -1 : 1), Home: () => ends(false), End: () => ends(true) };
     act = { ...page, ArrowRight: step(1), ArrowLeft: step(-1), '+': () => resize(1), '=': () => resize(1), '-': () => resize(-1),
-      f: fullscreen, k: () => lock.lock(), t: () => panel('#contents'), m: pen, h: picked() ? highlight : null,
+      f: fullscreen, p: () => $('#b-focus').click(), k: () => lock.lock(), t: () => panel('#contents'), m: pen, h: picked() ? highlight : null,
       n: () => picked() ? $('#mark-note').click() : sideTab() === 'notes' ? side() : openSide('notes'),
       a: () => picked() ? $('#mark-ask').click() : sideTab() === 'ask' ? side() : openSide('ask'),
       Escape: () => { if (!notes.close()) panel(); } }[key];
@@ -325,7 +330,7 @@ let chosen = null, pt;
 const chapterName = () => $('#chapter').textContent;
 const folder = initFolder({ addFiles, toast, arrived: list => organise.arrive(list.map(f => f.path)), openId: id => location.hash = id, listed: () => { organise.count(); setup.refresh(); library.refresh().catch(fail); }, changed: async () => { await moveNotes(); await notes.load(); if (!book) { await library.refresh(); if (!$('#organise').hidden) organise.draw(); } } });
 shelf.use(folder);
-const library = initLibrary({ folder, toast, organise: () => organise, edit: f => edit.open(f).catch(e => { console.error(e); toast(e.message); }), openId: id => location.hash = id, savedNotes: () => notes.all(), openNote: (id, note) => { wanted = { book: id, note }; location.hash = id; } });
+const library = initLibrary({ timepage: () => goalpage, folder, toast, organise: () => organise, edit: f => edit.open(f).catch(e => { console.error(e); toast(e.message); }), openId: id => location.hash = id, savedNotes: () => notes.all(), openNote: (id, note) => { wanted = { book: id, note }; location.hash = id; } });
 const notes = initNotes({
   folder, reader, toast, jump, sync: () => sync(), markers: () => settings.margin === 'on', reveal: () => { if (!roomy()) side(); }, current: () => ({ id: bookId, book }), ask: a => { panel(); chat.open(a); },
   picked: a => { chosen = a; if (a) { panel(); $('#toast').hidden = true; } share(); },
@@ -335,10 +340,12 @@ const chat = initChat({
   addNote: (a, text) => notes.addNote(a, text),
   context: a => ({ at: a, quote: a.quote, title: book.title, author: book.author, chapter: chapterName(), passage: reader.passage(a.s, a.i) }),
 });
+const goalpage = initTime({ toast, openId: id => location.hash = id, settings: part => setup.open(part), face: (r, id) => library.faceOf(r, id), changed: () => focus?.draw(), now: () => book && reader.shown === book && { id: bookId, pct: reader.progress() } });
+const focus = initFocus({ goals: goalpage.goals, lock: () => lock, reading: () => !!book, ready: folder.loaded, close: () => panel() });
 const setup = initSettings({ folder, before: () => panel(), ai: () => chat.link() });
 let beside = '';
 const lock = initLock({ reader, before: () => { notes.close(); panel(); beside = roomy() ? sideTab() : ''; side('', false); if (reader.marking) pen(); }, after: () => { if (beside && roomy()) side(beside, false); beside = ''; } });
-reader.addEventListener('stir', lock.show); document.querySelectorAll('[data-lock]').forEach(b => b.onclick = lock.lock);
+reader.addEventListener('stir', () => { lock.show(); time.stir(); }); for (const t of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(t, time.stir, { passive: true, capture: true }); document.querySelectorAll('[data-lock]').forEach(b => b.onclick = lock.lock);
 const edit = initEdit({ folder, toast, organise: () => organise });
 const organise = initOrganise({ folder, chat, toast, picture: f => library.face(f), openPath: f => folder.open(f).catch(e => { console.error(e); toast(e.name === 'NotFoundError' ? 'That file has moved. Rescan the folder.' : e.message); }) });
 function share() {

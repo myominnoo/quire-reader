@@ -4,6 +4,7 @@ import { openBook, BOOK } from './book.js';
 import * as store from './store.js';
 import * as vault from './vault.js';
 import * as prefs from './prefs.js';
+import * as time from './time.js';
 import { recover } from './mover.js';
 import { fileAt, free, write, mark, nameOf, stemOf, find, dirAt } from './disk.js';
 import { ask } from './dialog.js';
@@ -33,7 +34,7 @@ export function initFolder({ addFiles, toast, changed, listed, openId, arrived }
     return mounting ??= (async () => {
       await vault.mount(folder.handle);
       const mended = await recover(folder.handle); if (mended) toast('Quire was closed while moving books. It has checked them; see History in Organise.');
-      await prefs.load();
+      await prefs.load(); await time.load().catch(console.error);
     })().finally(() => { mounting = null; });
   }
   // Asks for permission to read and change the folder. Call it from a click.
@@ -126,7 +127,7 @@ export function initFolder({ addFiles, toast, changed, listed, openId, arrived }
     if (!native()) return input.click();
     try {
       const h = await showDirectoryPicker({ id: 'quire-books', mode: 'readwrite' }), same = folder?.handle && await folder.handle.isSameEntry(h);
-      if (!same) { await vault.unmount(); folder = { name: h.name, handle: h, files: [] }; }
+      if (!same) { if (folder) await time.away(); await vault.unmount(); folder = { name: h.name, handle: h, files: [] }; }
       await mount(); await run(h.name, h, walk(h)); setTimeout(() => { if (!$('#ask').open && !$('#library').hidden) offer().catch(console.error); }, 500); return true;
     } catch (e) { if (e.name !== 'AbortError') { console.error(e); toast(e.message); } }
   }
@@ -199,7 +200,7 @@ export function initFolder({ addFiles, toast, changed, listed, openId, arrived }
     const n = (await store.list()).length, notes = (await store.allNotes()).some(x => !x.deleted), lost = n || notes ? ` ${n ? many(n) : 'Some notes'}${n && notes ? ', and some notes,' : ''} kept only in this browser will be deleted for good.${native() ? ' To keep them, choose Cancel and move them into the folder in Organise.' : ''}` : '';
     if (!await ask({ title: `Forget “${folder.name}” and reset Quire?`, text: `This clears everything Quire keeps in this browser: the folder, settings, AI connection, API keys, covers and the offline copy.${lost} Nothing in the folder is changed.${folder.handle ? ' Choose it again to get your books, notes, reading places and settings back.' : ''}`, yes: 'Forget and reset', icon: 'folder-x' })) return;
     try {
-      await prefs.push(); await vault.flush(); if (vault.unsaved()) return toast('Your last reading place could not be saved in the folder, so nothing was cleared. Try again.');
+      await prefs.push(); await time.flush(); await vault.flush(); if (vault.unsaved()) return toast('Your last reading place could not be saved in the folder, so nothing was cleared. Try again.');
       scan++; await vault.unmount(); await store.wipe(); location.replace(location.pathname);
     } catch (e) { console.error(e); toast(e.message); }
   };

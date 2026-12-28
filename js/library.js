@@ -30,7 +30,7 @@ function drawn(title, author) {
 // A small cover for lists.
 export const small = (f, url) => { const d = el('span', 'mini'); if (url) { const i = el('img'); i.alt = ''; i.src = url; d.append(i); } else d.innerHTML = `<svg aria-hidden="true"><use href="#i-${/\.pdf$/i.test(f.path) ? 'file-text' : 'book-text'}"/></svg>`; return d; };
 
-export function initLibrary({ folder, savedNotes, openId, openNote, toast, organise, edit }) {
+export function initLibrary({ timepage, folder, savedNotes, openId, openNote, toast, organise, edit }) {
   const view = { place: 'all', status: 'all', sort: 'recent', q: '' };
   const SORTS = ['recent', 'title', 'author', 'subject'], sorted = v => { if (SORTS.includes(v)) view.sort = v; }; sorted(prefs.get('sort'));
   prefs.on('sort', v => { sorted(v); draw(); });
@@ -79,7 +79,7 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast, organ
       b.onclick = () => go({ place: p, status: 'all' }); li.append(b); return li;
     }));
     fade(); document.querySelectorAll('[data-status]').forEach(b => b.setAttribute('aria-pressed', b.dataset.status === view.status));
-    $('#status').hidden = view.place === 'notes' || view.place === 'organise'; $('#org-tabs').hidden = view.place !== 'organise'; $('#sort').value = view.sort;
+    $('#status').hidden = view.place === 'notes' || view.place === 'time' || view.place === 'organise'; $('#org-tabs').hidden = view.place !== 'organise'; $('#sort').value = view.sort;
   }
   // "my" becomes "Burmese", so that a search finds it.
   let tongues; function tongue(code) { if (!code) return ''; try { return (tongues ??= new Intl.DisplayNames('en', { type: 'language' })).of(code) || ''; } catch { return ''; } }
@@ -106,16 +106,16 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast, organ
   const has = (q, ...texts) => texts.join(' ').toLowerCase().includes(q);
   function draw() {
     sidebar();
-    const q = view.q.trim().toLowerCase(), inNotes = view.place === 'notes', tidying = view.place === 'organise', dir = view.place.startsWith('dir:') ? view.place.slice(4) : null;
-    const list = inNotes || tidying ? [] : items.filter(b => (dir == null || b.path?.startsWith(dir)) && (view.status === 'all' || stateOf(b) === view.status) && (!q || has(q, b.title, b.author, b.path, b.info.summary, b.info.year, subject(b.ddc), b.lang)));
+    const q = view.q.trim().toLowerCase(), inNotes = view.place === 'notes', tidying = view.place === 'organise', timing = view.place === 'time', dir = view.place.startsWith('dir:') ? view.place.slice(4) : null;
+    const list = inNotes || tidying || timing ? [] : items.filter(b => (dir == null || b.path?.startsWith(dir)) && (view.status === 'all' || stateOf(b) === view.status) && (!q || has(q, b.title, b.author, b.path, b.info.summary, b.info.year, subject(b.ddc), b.lang)));
     const by = { recent: (a, b) => b.when - a.when, author: (a, b) => natural(a.author || '\uffff', b.author || '\uffff'), title: () => 0, subject: (a, b) => (a.ddc || '999').localeCompare(b.ddc || '999') }[view.sort];
     list.sort((a, b) => by(a, b) || natural(a.title, b.title));
     const bare = !items.length && !folder.busy();
-    $('#empty').hidden = !bare || inNotes || tidying; if (!tidying) organise().close(); else if ($('#organise').hidden) { $('#organise').hidden = false; organise().draw(); }
+    $('#empty').hidden = !bare || inNotes || tidying || timing; if ($('#time-page').hidden === timing) { $('#time-page').hidden = !timing; if (timing) timepage().enter(); } else if (timing) timepage().draw(); if (!tidying) organise().close(); else if ($('#organise').hidden) { $('#organise').hidden = false; organise().draw(); }
     flip($('#shelf'), 'key', () => $('#shelf').replaceChildren(...list.map(b => { if (!tiles.has(b.key)) tiles.set(b.key, tile(b)); return tiles.get(b.key); })));
-    const say = bare || inNotes || tidying || list.length ? '' : q ? 'No books match.' : folder.busy() ? 'Reading your folder…' : view.status === 'done' ? 'Books you finish appear here.' : view.status === 'reading' ? 'Books you have started appear here.' : 'No books found here.';
+    const say = bare || inNotes || tidying || timing || list.length ? '' : q ? 'No books match.' : folder.busy() ? 'Reading your folder…' : view.status === 'done' ? 'Books you finish appear here.' : view.status === 'reading' ? 'Books you have started appear here.' : 'No books found here.';
     $('#none').textContent = say; $('#none').hidden = !say;
-    if (inNotes || q && !tidying) allNotes(q, inNotes); else { $('#all-notes').hidden = true; }
+    if (inNotes || q && !tidying && !timing) allNotes(q, inNotes); else { $('#all-notes').hidden = true; }
   }
   /* Not started, Reading or Finished: worked out from the reading place, unless the reader has said otherwise (mark). */
   const STATES = [{ value: 'new', icon: 'circle', name: 'Not started', hint: 'Opens at the beginning' }, { value: 'reading', icon: 'book-open', name: 'Reading', hint: 'Keeps your place' }, { value: 'done', icon: 'circle-check', name: 'Finished', hint: 'Keeps your place' }];
@@ -188,7 +188,7 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast, organ
 
   document.querySelectorAll('#side-nav [data-place]').forEach(b => b.onclick = () => go(b.dataset.place === 'reading' ? { place: 'all', status: 'reading' } : { place: b.dataset.place, status: 'all' }));
   document.querySelectorAll('[data-status]').forEach(b => b.onclick = () => go({ status: b.dataset.status }));
-  $('#find').oninput = e => { view.q = e.target.value; draw(); };
+  $('#find').oninput = e => { view.q = e.target.value; if (view.place === 'time' && view.q) view.place = 'all'; draw(); };
   $('#sort').onchange = e => { prefs.save('sort', e.target.value); go({ sort: e.target.value }); };
   $('#b-menu').onclick = () => $('#b-menu').setAttribute('aria-expanded', $('#library').classList.toggle('menu'));
   $('#shelf-scroll').onclick = () => { if ($('#library').classList.contains('menu')) $('#b-menu').click(); };
@@ -205,5 +205,7 @@ export function initLibrary({ folder, savedNotes, openId, openNote, toast, organ
     img.loading = 'eager'; return Promise.race([img.decode().catch(() => {}), new Promise(ok => setTimeout(ok, 150))]);
   };
   const face = f => small(f, f.cover && picture(f.path, f.cover));
-  return { refresh, cover, ready, face, go };
+  // The cover of any book, by what the shelf knows about it.
+  const faceOf = (r, id) => { const f = r?.path ? folder.info(r.path) : r; return small({ path: r?.path || `x.${r?.type || 'epub'}` }, f?.cover && picture(r.path || id, f.cover)); };
+  return { refresh, cover, ready, face, faceOf, go };
 }

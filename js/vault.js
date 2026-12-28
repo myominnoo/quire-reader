@@ -1,10 +1,11 @@
 // What Quire knows about the books in the reader's folder, kept in that folder as plain files under ".quire":
 //   library.json   details, reading place and progress of each book, by path
 //   history.json   every rename and move, so it can be undone
+//   reading/       how long each book was read, one file for each computer (time.js)
 //   settings.json  page and writing preferences (never API keys)
 // The browser holds only a copy to show before it is allowed to read the folder again.
 import * as store from './store.js';
-import { readJSON, write } from './disk.js';
+import { readJSON, write, dirAt } from './disk.js';
 export const HOME = '.quire';
 const LIB = `${HOME}/library.json`, STASH = 'quireWaiting', EVERY = 12000;
 const fresh = () => ({ version: 1, books: {}, apart: [] });
@@ -52,6 +53,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 
 export const entry = path => vault.data.books[path];
 export const pathOf = id => Object.keys(vault.data.books).find(p => vault.data.books[p].id === id);
+// The names of the files in a folder of ours.
+export async function names(dir) { const out = []; if (vault.on) try { for await (const h of (await dirAt(root, `${HOME}/${dir}`)).values()) if (h.kind === 'file') out.push(h.name); } catch (e) { if (e.name !== 'NotFoundError') throw e; } return out; }
 // Other small files, read and written whole.
 export const read = name => vault.on ? readJSON(root, `${HOME}/${name}`) : Promise.resolve(null);
 export const edit = (name, change) => navigator.locks.request('quire-' + name, async () => {

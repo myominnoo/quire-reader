@@ -1,7 +1,7 @@
 // The reader's preferences. They live in the books folder (.quire/settings.json) so they follow it to another computer.
 // This browser keeps a copy, because the page needs them before it may read the folder. API keys are never written here.
 import { vault, read, edit } from './vault.js';
-const FILE = 'settings.json', KEY = { reading: 'quire', prompts: 'quirePrompts', style: 'quireStyle', sort: 'quireSort', organise: 'quireOrganise' }, TIMES = 'quireSaved';
+const FILE = 'settings.json', KEY = { reading: 'quire', prompts: 'quirePrompts', style: 'quireStyle', sort: 'quireSort', organise: 'quireOrganise', goals: 'quireGoals' }, TIMES = 'quireSaved';
 const parse = (t, no) => { try { return JSON.parse(t) ?? no; } catch { return no; } };
 const times = () => parse(localStorage[TIMES], {}), hooks = {}; let timer; const dirty = new Set();
 export const get = (name, no) => parse(localStorage[KEY[name]], no);

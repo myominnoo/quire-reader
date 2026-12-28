@@ -33,6 +33,10 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/folder.js`: folder scanning
 - `js/annotate.js`: highlights and notes
 - `js/lock.js`: the reading lock
+- `js/time.js`: counts reading time and keeps it
+- `js/streak.js`: dates, goals and streaks
+- `js/timepage.js`: the Reading time page and Goals settings
+- `js/focus.js`: the focus timer
 - `js/settings.js`: the Settings window
 - `js/chat.js`: Ask AI panel
 - `js/shortcuts.js`: key names and the list of shortcuts
@@ -87,6 +91,16 @@ The padlock at the top (on a phone, **Aa**, **Lock the screen**), or **K**, fill
 
 This stops accidents, not people. A web page cannot block Esc from leaving full screen (Chrome and Edge ask for it to be held), switching apps or closing the window. If full screen ends, Quire stays locked in its window. To keep someone in the app, use Guided Access on iPhone and iPad or app pinning on Android.
 
+## Reading time, goals and the focus timer
+
+**Reading time** in the sidebar shows today against your goal, your streak, the last weeks as a calendar and the time spent on each book. Time counts only while a book is open in the window you are using, and stops after three quiet minutes without a page turn, scroll, tap, key or mouse movement. Quire also estimates the time left in a book from your own pace, after about ten minutes and a fiftieth of the book.
+
+**Settings**, **Goals** sets the daily goal (20 minutes to start with, 0 for none), your reading days, and whether one missed day a week is forgiven. Today never breaks a streak until it is over, and reading on a day off adds to it. A new goal counts from the day you set it. Counting can be turned off there.
+
+The timer button in the reader, or **P**, starts 25 minutes of reading and then a 5 minute break; both can be changed. The ring around the button fills as you read. When the time is up, Quire waits for your next page turn before it suggests a break, or three minutes if no page is turned. It can also lock the screen until then.
+
+Each computer that shares the folder writes its own file in `.quire/reading`, and Quire adds them together. Without a folder, reading time stays in the browser and moves into the folder when you choose one. Nothing is sent anywhere. Quire cannot remind you to read while it is closed, and reading done before this was added is not known.
+
 ## Keyboard shortcuts
 
 Press **⌘ /** on a Mac or **Ctrl /** on Windows for the full list, also in **Settings**, **Help**.
@@ -138,7 +152,8 @@ The round button under each cover shows whether a book is **Not started**, **Rea
 | `.quire/library.json` | Reading places, progress, author, subject, year, language, summary |
 | `.quire/history.json` | Every rename and move, for undo |
 | `.quire/review.json` | Open Library answers, AI suggestions, suggestions you turned down |
-| `.quire/settings.json` | Page settings, prompts, writing style, sorting |
+| `.quire/reading/` | Seconds read, by day and book, in one file for each computer |
+| `.quire/settings.json` | Page settings, goals, prompts, writing style, sorting |
 
 Copy or sync the folder, and it all goes with it. The browser keeps only what cannot go there: permission to use the folder, the app itself for offline use, small copies of the covers and details, the address of your AI, and API keys, which are never written to the folder. Clearing the browser's data loses no books, notes or places.
 

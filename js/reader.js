@@ -88,7 +88,7 @@ export class Reader extends EventTarget {
       }, 300);
     });
     for (const t of ['selectstart', 'contextmenu', 'dragstart']) d.addEventListener(t, e => { if (this.locked) e.preventDefault(); });
-    d.addEventListener('pointermove', () => this.locked && this.emit('stir'), { passive: true }); d.addEventListener('pointerdown', () => this.locked && this.emit('stir'), { passive: true });
+    d.addEventListener('pointermove', () => this.emit('stir'), { passive: true }); d.addEventListener('pointerdown', () => this.emit('stir'), { passive: true });
     d.addEventListener('keydown', e => this.dispatchEvent(new CustomEvent('key', { detail: e })));
   }
   emit(name, detail) { return this.dispatchEvent(new CustomEvent(name, { detail, cancelable: true })); }
