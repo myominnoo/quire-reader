@@ -2,6 +2,79 @@
 
 Quire for short. An installable, offline reader for EPUB and PDF. Plain HTML, CSS and JavaScript with no build step. The only library is Mozilla's PDF.js, included in `lib/` and loaded when a PDF is opened.
 
+<img src="docs/screenshots/library.webp" alt="The Quire library, with covers, progress and subject folders" width="100%">
+
+## Screenshots
+
+The books shown are a sample library of public-domain titles, and the reading history is made up.
+
+### Reading
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/reading.webp" alt="A novel open on two pages" width="100%"><br>Two pages, like an open book</td>
+<td width="50%"><img src="docs/screenshots/turning.webp" alt="A page part of the way through turning" width="100%"><br>Pages turn like paper</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/sepia.webp" alt="Sepia page with the page settings open" width="100%"><br>Sepia, with typeface and size</td>
+<td width="50%"><img src="docs/screenshots/night.webp" alt="A novel in Night mode" width="100%"><br>Night</td>
+</tr>
+</table>
+
+### Notes and AI
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/notes.webp" alt="Coloured highlights with a notes panel beside the page" width="100%"><br>Highlights and notes, saved as Markdown beside the book</td>
+<td width="50%"><img src="docs/screenshots/sentence-tools.webp" alt="A small toolbar above a selected sentence" width="100%"><br>Highlight, note, ask or copy</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/ask-ai.webp" alt="The Ask AI panel explaining a sentence" width="100%"><br>Ask AI about a sentence, here with a local model</td>
+<td width="50%"><img src="docs/screenshots/notes-all.webp" alt="Notes from every book on one page" width="100%"><br>Notes from every book</td>
+</tr>
+</table>
+
+### PDFs
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/pdf.webp" alt="A PDF open on two pages" width="100%"><br>PDFs, with zoom and two pages</td>
+<td width="50%"><img src="docs/screenshots/pdf-contents.webp" alt="The contents list of a PDF" width="100%"><br>Contents, taken from the file</td>
+</tr>
+</table>
+
+### Reading time
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/reading-time.webp" alt="Daily goal, streak and a calendar of reading days" width="100%"><br>Daily goal, streak and history</td>
+<td width="50%"><img src="docs/screenshots/focus.webp" alt="The focus timer running" width="100%"><br>Focus timer</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/goals.webp" alt="Goal settings" width="100%"><br>Goals</td>
+<td width="50%"><img src="docs/screenshots/shortcuts.webp" alt="The list of keyboard shortcuts" width="100%"><br>Keyboard shortcuts</td>
+</tr>
+</table>
+
+### Library
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/library-night.webp" alt="The library in Night mode" width="100%"><br>The library at night</td>
+<td width="50%"><img src="docs/screenshots/organise.webp" alt="The Organise page with suggested names and folders" width="100%"><br>Suggested names and Dewey folders</td>
+</tr>
+</table>
+
+### On a phone
+
+<p>
+<img src="docs/screenshots/phone-reading.webp" alt="Reading on a phone" width="32%">
+<img src="docs/screenshots/phone-night.webp" alt="Night mode on a phone" width="32%">
+<img src="docs/screenshots/phone-time.webp" alt="Reading time on a phone" width="32%">
+</p>
+
+## Running it
+
 Run it locally with `python3 tools/quire_bridge.py`, then open http://localhost:8321.
 
 To use it on a phone, host the folder on any static HTTPS host. Service workers and installation need HTTPS (localhost is exempt).
