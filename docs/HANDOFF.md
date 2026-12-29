@@ -4,7 +4,7 @@ This file explains the interface of Quire Reader to the agent that builds the `s
 
 It describes version 0.35, commit `9ec4e33`. All line numbers are for that commit. `git show 9ec4e33:app.css` shows the same lines after later changes.
 
-**Later change:** Quire now uses `shared-ui` 0.1.0 from `lib/shared-ui`. The modules `dialog.js`, `menu.js`, `steps.js`, `motion.js`, `sky.js`, and `places.js` are no longer in `js/`, and `tools/build_places.py` is no longer in `tools/`. Use `git show 9ec4e33:<path>` to read them. The rest of this file describes the interface before that change.
+**Later change:** Quire now uses `shared-ui` 0.1.1 from `lib/shared-ui`. The modules `dialog.js`, `menu.js`, `steps.js`, `motion.js`, `sky.js`, and `places.js` are no longer in `js/`, and `tools/build_places.py` is no longer in `tools/`. Use `git show 9ec4e33:<path>` to read them. The rest of this file describes the interface before that change.
 
 Three words show how sure a statement is:
 

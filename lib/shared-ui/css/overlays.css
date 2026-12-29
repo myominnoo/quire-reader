@@ -30,6 +30,6 @@
 @media(max-width:699px){
   .settings{width:100%;height:100%;max-width:none;border-radius:0}.settings[open]{display:block}.settings:not(.in) .settings-main,.settings.in .settings-nav{display:none}
   .settings-nav,.settings-main{height:100%;padding-top:max(8px,env(safe-area-inset-top))}.settings-nav{background:none}.settings-nav h2{line-height:44px;padding-left:16px}
-  .settings-nav button{min-height:54px;font-weight:400}.settings-nav .thumb{display:none}.settings-nav button svg{color:var(--accent)}.settings-nav button .more{display:block;color:var(--soft);width:18px}
+  .settings-nav button{min-height:54px}.settings-nav :is(button,[aria-current]){font-weight:400}.settings-nav .thumb{display:none}.settings-nav button svg{color:var(--accent)}.settings-nav button .more{display:block;color:var(--soft);width:18px}
   .settings-back{display:inline-flex;padding:0}.settings-main .bar{margin:0 60px 6px 8px;gap:4px}.settings-body{padding:6px 20px max(28px,env(safe-area-inset-bottom));border-radius:0}.settings-close{top:max(8px,env(safe-area-inset-top));right:8px}
 }

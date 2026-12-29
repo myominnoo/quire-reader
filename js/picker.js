@@ -1,6 +1,6 @@
 // Chooses a subject folder from a list that can be searched by number, name or an everyday word such as "heart" or "cooking".
 import { el, icon } from './dom.js';
-import { place } from '../lib/shared-ui/js/menu.js';
+import { place } from '../lib/shared-ui/js/index.js';
 import { DIVISIONS, CLASSES, isDewey, folderFor } from './dewey.js';
 // Words people look for that are not in the names.
 const ALSO = {
