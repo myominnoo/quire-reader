@@ -1,0 +1,24 @@
+{
+  "version": "0.1.0",
+  "files": {
+    "LUCIDE-LICENSE.txt": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
+    "css/base.css": "b40f00159d31eee5fef814b48c7e471f607d7996fccee68f7a2085977325173a",
+    "css/controls.css": "ab64860646ec1ca4b6c0473c2fa49157d85523bcba2c9c4ee197e753f3455a01",
+    "css/motion.css": "35e622f405b68c7c1863a3a4ab2789cd46ae591b5be8c096ff2cb68fff1ce62c",
+    "css/overlays.css": "6453055bf713e992bd2c2b24b4646c26973e5baa7a09c1ad33afd1f5a12c5de2",
+    "css/tokens.css": "012b41a70047d3ab797b2bb4878a76e2096771e2470b3ae9c72b3c83ffa0fd1c",
+    "icons.svg": "ba4d50e49237402604845818ffbae70767cc34e4c79dc9c6aaafec1f578be155",
+    "js/dialog.js": "f344fa7dd56a5ec636d8d98201ebfb863a3ccfd067fdfe059c2a605a74151a84",
+    "js/icons.js": "5427ff238d8a2b62f2c8f6fa528cfc743b42ef8fe7e6727367aff7509ca0b28b",
+    "js/index.js": "bbe9583f277a9569580ea072f7a9ef8a6446a8981afe72b63bb8602ba0bb08ce",
+    "js/menu.js": "909906d045060f6ade93e719e819d8cbc74af2b944911ef1d99e41013abc6e15",
+    "js/motion.js": "415838204ff3cb8808776335f2c0eb6e84a2cd39fa4e58efc61ac5e705b9cf4a",
+    "js/places.js": "2f3d3eac050f6c0636cbf281a4e6211322f0f41996c536890dd8683a933ebe1f",
+    "js/settings.js": "f7bc314109619f371b8923a44ec5f8d07376a3fb29e07f44adfd403ea2be9b04",
+    "js/sky.js": "8094d476d8410683f1fbae63e1c12cb16dc85bcd75d99e4e2257bed9c17b9f10",
+    "js/stepper.js": "8ae90ff90cfa8a44c61d88dd632273b485cef159f46792bffae8867e8d58858c",
+    "js/theme.js": "2c7b623dc09978bb0e2bb7332aa9a9098a406737341585e8824322aecaa20077",
+    "js/toast.js": "cf3f411621c379fcd2631f820dab98a1de255e2d602f44cbc3bf70862f7c3ac4",
+    "shared-ui.css": "24bfb05a9b2f4683b9b358f6562e8b4757531f1823c4fbb9af1e30ed96a54205"
+  }
+}

@@ -9,5 +9,9 @@ export async function openBook(file, { name = file.name || '', metaOnly = false 
   const head = new TextDecoder('latin1').decode(await file.slice(0, 1024).arrayBuffer());
   if (head.startsWith('PK')) return Epub.open(file, metaOnly);
   if (head.includes('%PDF-')) return Pdf.open(file, name, metaOnly);
-  throw new Error(BOOK.test(name) ? `This file is not a valid ${name.split('.').pop().toUpperCase()}.` : 'Quire opens EPUB and PDF files.');
+  throw new Error(
+    BOOK.test(name)
+      ? `This file is not a valid ${name.split('.').pop().toUpperCase()}.`
+      : 'Quire opens EPUB and PDF files.'
+  );
 }

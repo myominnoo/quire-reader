@@ -1,0 +1,21 @@
+[
+  "LUCIDE-LICENSE.txt",
+  "css/base.css",
+  "css/controls.css",
+  "css/motion.css",
+  "css/overlays.css",
+  "css/tokens.css",
+  "icons.svg",
+  "js/dialog.js",
+  "js/icons.js",
+  "js/index.js",
+  "js/menu.js",
+  "js/motion.js",
+  "js/places.js",
+  "js/settings.js",
+  "js/sky.js",
+  "js/stepper.js",
+  "js/theme.js",
+  "js/toast.js",
+  "shared-ui.css"
+]

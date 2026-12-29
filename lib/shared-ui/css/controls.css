@@ -1,0 +1,70 @@
+/* Buttons, fields, and range inputs */
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-width:44px;min-height:44px;border-radius:var(--r-button);padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;transition:background-color .2s,color .2s,opacity .2s,box-shadow .2s,scale .4s var(--spring)}
+button:active:not(:disabled){scale:.93;transition-duration:.2s,.2s,.2s,.2s,.12s}
+button:hover{background-color:var(--fill)}button:disabled{opacity:.35;cursor:default;background:none}
+.solid{background:var(--accent);color:var(--on);font-weight:600;padding:0 18px}.solid:hover{background:color-mix(in srgb,var(--accent) 86%,var(--ink))}.solid:disabled{background:var(--accent)}
+.quiet{border:1px solid var(--line);padding:0 18px}.solid svg,.quiet svg{width:17px;height:17px}
+input[type=range]{appearance:none;background:none;min-width:0;height:44px;margin:0;cursor:pointer;--rail:color-mix(in srgb,var(--ink) 20%,transparent)}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(var(--accent) 0 0) 0/calc(10px + (100% - 20px)*var(--at,0)) 100% no-repeat,var(--rail)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--rail)}input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--accent)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px #0003,0 2px 6px #0005;transition:scale .4s var(--spring)}input[type=range]:active::-webkit-slider-thumb{scale:1.25}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px #0003,0 2px 6px #0005}
+input:not([type=range],[type=checkbox],[type=radio]),textarea,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:var(--r-field);padding:10px 14px;width:100%;min-height:44px}
+:is(input,textarea,select):disabled{opacity:.5;cursor:default}
+textarea{resize:vertical;display:block}::placeholder{color:inherit;opacity:.75}
+input[type=range]{border-radius:var(--r-field)}
+/* A label with its field */
+.field{display:grid;align-content:start;gap:5px;font-size:14px;color:var(--soft)}.field :is(input,select,textarea){font-size:15px;color:var(--ink)}
+
+/* Glass surface and capsule */
+.g{background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(1.9);backdrop-filter:blur(20px) saturate(1.9);box-shadow:inset 0 1px 0 var(--hi),inset 1px 0 0 var(--lo),inset -1px 0 0 var(--lo),inset 0 -1px 0 var(--lo),0 0 0 .5px var(--line),0 12px 32px -10px var(--drop)}
+.g.firm{background:var(--firm)}
+.cap{display:flex;align-items:center;border-radius:var(--r-dialog);padding:4px;min-height:52px;flex:none}
+button.g{min-width:52px;min-height:52px;border-radius:var(--r-dialog)}button.g:hover{background:var(--firm)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.g,.g.firm{background:var(--card)}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.g,.g.firm{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* Parts that the browser draws */
+[type=search]::-webkit-search-cancel-button{appearance:none;width:18px;height:18px;margin-left:6px;cursor:pointer;background:var(--soft);-webkit-mask:var(--x);mask:var(--x);--x:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")}
+option,optgroup{color:var(--ink);background:var(--card)}
+@supports(appearance:base-select){
+  select,::picker(select){appearance:base-select}select{display:flex;align-items:center;cursor:pointer}select::picker-icon{content:"";width:18px;height:18px;flex:none;margin-left:auto;background:var(--soft);-webkit-mask:var(--v);mask:var(--v);--v:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");transition:rotate .3s var(--glide)}select:open::picker-icon{rotate:180deg}
+  ::picker(select){margin:6px 0;padding:6px;border:0;border-radius:var(--r-pop);max-width:min(360px,100vw - 24px);background:var(--card);color:var(--ink);font:15px/1.4 system-ui,sans-serif;box-shadow:var(--lift);opacity:0;transform:scale(.94);transition:opacity .16s,transform .2s var(--glide),display .2s allow-discrete,overlay .2s allow-discrete}
+  ::picker(select):popover-open{opacity:1;transform:none;transition:opacity .18s,transform .45s var(--spring)}
+  option{min-height:42px;padding:8px 14px 8px 10px;border-radius:var(--r-field);gap:8px;background:none;overflow-wrap:anywhere;white-space:normal}option:is(:hover,:focus-visible){background:var(--fill);outline:0}option:checked{font-weight:600}option::checkmark{color:var(--accent)}
+  optgroup{background:none;font-size:13px;font-weight:600;color:var(--soft);padding-top:4px}optgroup option{font-size:15px;font-weight:400;color:var(--ink)}}
+@supports(appearance:base-select){@starting-style{::picker(select):popover-open{opacity:0;transform:scale(.9)}}}
+
+/* Links that look like buttons */
+a:is(.solid,.quiet){display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:var(--r-button);text-decoration:none;transition:background-color .2s}a.quiet{color:inherit}a.quiet:hover{background:var(--fill)}
+
+/* Header of a panel. It stays at the top while the panel scrolls. */
+.head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:10px 8px 6px 22px;background:var(--card);border-radius:var(--r-button) var(--r-button) 0 0}.head h2{font:600 20px var(--serif)}
+
+/* Choices. The selected button has aria-pressed="true". Use .pairs for two columns. */
+fieldset{border:0;margin:0;padding:0;min-width:0}legend,.slide{font-size:14px;color:var(--soft)}legend{padding:0;margin-bottom:6px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}.seg.pairs{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg button{min-width:0;border:1px solid var(--line);border-radius:var(--r-field);transition:background-color .2s,border-color .2s,box-shadow .2s,scale .4s var(--spring)}.seg button:active:not(:disabled){scale:.98}
+.seg button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.swatches svg{width:17px;height:17px}.swatches [value=light]{background:#fff;color:#251c2b}.swatches [value=sepia]{background:#f6ebd3;color:#432f20}.swatches [value=dark]{background:#1f1925;color:#d9d0de}
+
+/* Tabs with a highlight that moves. Call glide(tabs, '[aria-pressed=true]'). */
+.tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--fill);border-radius:25px;padding:3px}.tabs button{min-width:0;font-weight:600}.tabs button:hover{background:none}.tabs .thumb{background:var(--card);box-shadow:0 1px 4px -1px var(--drop)}
+
+/* Slider with minus and plus buttons */
+.slide{display:grid;grid-template-columns:minmax(0,1fr) auto}.slide .stepper{grid-column:1/-1}.slide output{font-variant-numeric:tabular-nums}
+.stepper{display:flex;align-items:center;gap:4px;margin:0 -10px}.stepper input{flex:1}.stepper button{flex:none;padding:0;touch-action:manipulation}
+
+/* Check box */
+.check{display:flex;align-items:center;gap:10px;min-height:44px;margin:0 0 6px;cursor:pointer}.check input{appearance:none;flex:none;width:22px;height:22px;min-height:0;margin:0;border:1px solid var(--soft);border-radius:7px;display:grid;place-items:center;cursor:pointer;transition:background-color .2s}.check input::before{content:"";width:14px;height:14px;background:var(--on);scale:0;transition:scale .3s var(--spring);-webkit-mask:var(--c);mask:var(--c);--c:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}.check input:checked{background:var(--accent);border-color:var(--accent)}.check input:checked::before{scale:1}.check:has(:disabled){opacity:.5;cursor:default}.check input:disabled{opacity:1}
+
+/* Surfaces */
+.card{background:var(--card);border-radius:var(--r-tile);padding:14px 16px;box-shadow:0 0 0 .5px var(--line);min-width:0}
+.tile{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;padding:14px 16px;border-radius:var(--r-tile);box-shadow:inset 0 0 0 1px var(--line)}.tile>svg{color:var(--accent)}.tile>div{flex:1;min-width:150px}.tile b{font-weight:600;overflow-wrap:anywhere}.tile p{color:var(--soft);font-size:14px}
+
+/* Code and keyboard keys */
+code{font-size:.9em;background:var(--fill);border-radius:4px;padding:0 4px}
+kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;margin-left:4px;border:.5px solid var(--line);border-bottom-width:2px;border-radius:7px;font:500 13px system-ui,sans-serif;color:var(--ink)}
+
+/* The focus ring is inside the edge where an area that scrolls would cut it. */
+.head button:focus-visible{outline-offset:-2px}

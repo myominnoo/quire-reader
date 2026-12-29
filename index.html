@@ -10,81 +10,24 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="lib/shared-ui/shared-ui.css">
 <link rel="stylesheet" href="app.css">
+<link rel="preload" href="lib/shared-ui/icons.svg" as="fetch" type="image/svg+xml" crossorigin>
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
 <svg hidden>
-  <!-- Lucide 1.96.0, https://lucide.dev, ISC License. See icons/LUCIDE-LICENSE.txt. -->
+  <!-- The icons that only Quire uses. The others are in lib/shared-ui/icons.svg. Lucide 1.96.0, https://lucide.dev, ISC License. See icons/LUCIDE-LICENSE.txt. -->
   <defs>
-    <symbol id="i-a-large-small" viewBox="0 0 24 24"><path d="m15 16 2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16"/><path d="M15.697 14h5.606"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/></symbol>
-    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
-    <symbol id="i-arrow-up-down" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></symbol>
     <symbol id="i-book-a" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="m8 13 4-7 4 7"/><path d="M9.1 11h5.7"/></symbol>
     <symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
-    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
-    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
-    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
-    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
-    <symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/></symbol>
-    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
-    <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
     <symbol id="i-highlighter" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
     <symbol id="i-library" viewBox="0 0 24 24"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></symbol>
-    <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
-    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
     <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></symbol>
-    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
-    <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
-    <symbol id="i-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></symbol>
-    <symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
-    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
-    <symbol id="i-message-circle-warning" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
-    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
-    <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></symbol>
-    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
     <symbol id="i-notebook-pen" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol>
-    <symbol id="i-panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></symbol>
-    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
-    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
-    <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
-    <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
-    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
-    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol>
-    <symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
-    <symbol id="i-sunset" viewBox="0 0 24 24"><path d="M12 9V3"/><path d="m15 6-3 3-3-3"/><path d="M16 17a4 4 0 0 0-8 0"/><path d="m19.07 9.93-1.41 1.41"/><path d="M2 17h2"/><path d="M20 17h2"/><path d="M22 21H2"/><path d="m4.93 9.93 1.41 1.41"/></symbol>
-    <symbol id="i-table-of-contents" viewBox="0 0 24 24"><path d="M16 5H3"/><path d="M16 12H3"/><path d="M16 19H3"/><path d="M21 5h.01"/><path d="M21 12h.01"/><path d="M21 19h.01"/></symbol>
-    <symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
-    <symbol id="i-undo-2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
-    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
-    <symbol id="i-folder-pen" viewBox="0 0 24 24"><path d="M2 11.5V5a2 2 0 0 1 2-2h3.9c.7 0 1.3.3 1.7.9l.8 1.2c.4.6 1 .9 1.7.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9.5"/><path d="M11.378 13.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol>
-    <symbol id="i-folder-x" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="m9.5 10.5 5 5"/><path d="m14.5 10.5-5 5"/></symbol>
     <symbol id="i-book-text" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M8 11h8"/><path d="M8 7h6"/></symbol>
-    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/></symbol>
-    <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
-    <symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4"/><path d="M2 12h20"/><path d="m6 8-4 4 4 4"/></symbol>
-    <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6"/><path d="M8 11h6"/></symbol>
-    <symbol id="i-archive-restore" viewBox="0 0 24 24"><path d="M12 13v8"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="m9 16 3-3 3 3"/><rect x="2" y="3" width="20" height="5" rx="1"/></symbol>
-    <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
-    <symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
-    <symbol id="i-circle-question-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></symbol>
-    <symbol id="i-files" viewBox="0 0 24 24"><path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/><path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z"/><path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1"/></symbol>
-    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
-    <symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11"/></symbol>
-    <symbol id="i-list-checks" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
-    <symbol id="i-wand-sparkles" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></symbol>
-    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
-    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
-    <symbol id="i-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2"/><path d="M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715"/><path d="M16 12a4 4 0 0 0-4-4"/><path d="m19 5-1.256 1.256"/><path d="M20 12h2"/></symbol>
-    <symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
-    <symbol id="i-ellipsis-vertical" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
-    <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></symbol>
   </defs>
 </svg>
 
@@ -121,7 +64,7 @@
     <div id="status" class="g cap" role="group" aria-label="Show"><button data-status="all">All</button><button data-status="reading">Reading</button><button data-status="done">Finished</button></div>
     <div id="org-tabs" class="g cap" role="group" aria-label="Organise" hidden><button data-org="review"><svg><use href="#i-list-checks"/></svg><span>To review</span></button><button data-org="twins"><svg><use href="#i-files"/></svg><span>Duplicates</span></button><button data-org="archived"><svg><use href="#i-archive"/></svg><span>Archive</span></button><button data-org="past"><svg><use href="#i-history"/></svg><span>History</span></button></div>
     <label id="find-box" class="g firm cap"><svg><use href="#i-search"/></svg><input id="find" type="search" aria-label="Search books and notes" placeholder="Search"></label>
-    <div class="g cap"><p id="ai-line" role="status" hidden><svg aria-hidden="true"><use href="#i-sparkles"/></svg><span></span></p><button data-settings aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg></button><button data-light aria-label="Change light" title="Change light"><svg class="l-auto"><use href="#i-sun-moon"/></svg><svg class="l-light"><use href="#i-sun"/></svg><svg class="l-sepia"><use href="#i-sunset"/></svg><svg class="l-dark"><use href="#i-moon"/></svg></button></div>
+    <div class="g cap"><p id="ai-line" role="status" hidden><svg aria-hidden="true"><use href="#i-sparkles"/></svg><span></span></p><button data-settings aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg></button><button data-light aria-label="Change light" title="Change light"></button></div>
     <label class="pick g" title="Sort books"><svg><use href="#i-arrow-up-down"/></svg><select id="sort" aria-label="Sort books"><option value="recent">Recently read</option><option value="title">Title</option><option value="author">Author</option><option value="subject">Subject</option></select></label>
     <button id="add" class="g" data-pick aria-label="Add book" title="Add books"><svg><use href="#i-plus"/></svg></button>
   </div>
@@ -138,7 +81,7 @@
       <button id="b-zoom" class="for-pdf" aria-label="Zoom" title="Zoom" aria-expanded="false"><svg><use href="#i-zoom-in"/></svg><span></span></button>
       <button id="b-focus" aria-label="Focus timer" title="Focus timer (P)" aria-expanded="false"><span class="ring"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><circle cx="20" cy="20" r="18" pathLength="100"/></svg><svg aria-hidden="true"><use href="#i-timer"/></svg></span></button>
       <button id="b-type" aria-label="Page settings" title="Page settings" aria-expanded="false"><svg><use href="#i-a-large-small"/></svg></button>
-      <button data-light aria-label="Change light" title="Change light"><svg class="l-auto"><use href="#i-sun-moon"/></svg><svg class="l-light"><use href="#i-sun"/></svg><svg class="l-sepia"><use href="#i-sunset"/></svg><svg class="l-dark"><use href="#i-moon"/></svg></button>
+      <button data-light aria-label="Change light" title="Change light"></button>
       <button id="full" aria-label="Full screen" title="Full screen"><svg class="to-full"><use href="#i-maximize"/></svg><svg class="to-window"><use href="#i-minimize"/></svg></button>
       <button id="b-lock" data-lock aria-label="Lock the screen" title="Lock the screen (K)"><svg><use href="#i-lock"/></svg></button>
       <button id="b-set" data-settings aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg></button>
@@ -160,7 +103,7 @@
       <button value="single">One</button><button value="double">Two</button></div></fieldset>
     <fieldset class="for-pdf"><legend>Move through the PDF</legend><div class="seg" data-set="scroll">
       <button value="off">Page by page</button><button value="on">Continuous</button></div></fieldset>
-    <fieldset class="for-text"><legend>Typeface</legend><div class="faces" data-set="font"></div></fieldset>
+    <fieldset class="for-text"><legend>Typeface</legend><div class="seg pairs" data-set="font"></div></fieldset>
     <div class="for-text slide">Size <output data-out="size"></output><input id="size" data-range="size" type="range" min="12" max="36" step="1"></div>
     <button id="type-focus" class="quiet"><svg><use href="#i-timer"/></svg>Focus timer</button>
     <button id="type-lock" class="quiet" data-lock><svg><use href="#i-lock"/></svg>Lock the screen</button>
@@ -188,7 +131,7 @@
     <button id="next" aria-label="Next page" title="Next page"><svg><use href="#i-chevron-right"/></svg></button>
   </nav>
   <aside id="side" class="g firm" aria-label="Notes and Ask AI" hidden>
-    <div id="side-tabs"><div role="group" aria-label="Panel"><button data-tab="notes" aria-pressed="false"><svg><use href="#i-notebook-pen"/></svg>Notes</button><button data-tab="ask" aria-pressed="false"><svg><use href="#i-sparkles"/></svg>Ask AI</button></div><button id="side-close" aria-label="Close panel" title="Close panel"><svg><use href="#i-x"/></svg></button></div>
+    <div id="side-tabs"><div class="tabs" role="group" aria-label="Panel"><button data-tab="notes" aria-pressed="false"><svg><use href="#i-notebook-pen"/></svg>Notes</button><button data-tab="ask" aria-pressed="false"><svg><use href="#i-sparkles"/></svg>Ask AI</button></div><button id="side-close" aria-label="Close panel" title="Close panel"><svg><use href="#i-x"/></svg></button></div>
     <section id="notes-pane" aria-label="Notes">
       <div id="notes"></div>
       <p id="notes-empty" class="soft">Turn on the pen at the top, then tap a sentence to highlight it or write a note. You can also select any words.</p>
@@ -196,7 +139,7 @@
     </section>
     <section id="ask-pane" aria-label="Ask AI" hidden>
       <div id="chat-bar"><div><span id="ai-state" role="status"></span></div>
-        <button id="chat-gear" data-settings="ai" aria-label="AI settings" title="AI settings"><svg><use href="#i-settings"/></svg></button></div>
+        <button data-settings="ai" aria-label="AI settings" title="AI settings"><svg><use href="#i-settings"/></svg></button></div>
       <div id="chat-main">
         <div id="chat-card">
           <button id="chat-quote" aria-expanded="false" title="Show the whole passage" hidden><span></span></button>
@@ -218,19 +161,19 @@
   <div id="note-view" tabindex="0" role="note" hidden></div>
   <form id="note-form" hidden><textarea id="note-text" rows="3" aria-label="Note" placeholder="Write a note"></textarea><button class="solid">Save note</button></form>
 </div>
-<dialog id="settings" aria-labelledby="set-title">
-  <nav id="set-nav" aria-labelledby="set-title"><h2 id="set-title">Settings</h2>
-    <button data-part="reading"><svg><use href="#i-book-open"/></svg><span>Reading</span><svg class="more"><use href="#i-chevron-right"/></svg></button>
-    <button data-part="look"><svg><use href="#i-a-large-small"/></svg><span>Appearance</span><svg class="more"><use href="#i-chevron-right"/></svg></button>
-    <button data-part="goals"><svg><use href="#i-target"/></svg><span>Goals</span><svg class="more"><use href="#i-chevron-right"/></svg></button>
-    <button data-part="ai"><svg><use href="#i-sparkles"/></svg><span>AI</span><svg class="more"><use href="#i-chevron-right"/></svg></button>
-    <button data-part="library"><svg><use href="#i-library"/></svg><span>Library</span><svg class="more"><use href="#i-chevron-right"/></svg></button>
-    <button data-part="help"><svg><use href="#i-circle-question-mark"/></svg><span>Help</span><svg class="more"><use href="#i-chevron-right"/></svg></button>
-    <button data-part="about"><svg><use href="#i-info"/></svg><span>About</span><svg class="more"><use href="#i-chevron-right"/></svg></button>
+<dialog id="settings" class="dialog settings" aria-labelledby="set-title">
+  <nav class="settings-nav" aria-labelledby="set-title"><h2 id="set-title">Settings</h2>
+    <button data-part="reading"><svg><use href="#i-book-open"/></svg><span>Reading</span></button>
+    <button data-part="look"><svg><use href="#i-a-large-small"/></svg><span>Appearance</span></button>
+    <button data-part="goals"><svg><use href="#i-target"/></svg><span>Goals</span></button>
+    <button data-part="ai"><svg><use href="#i-sparkles"/></svg><span>AI</span></button>
+    <button data-part="library"><svg><use href="#i-library"/></svg><span>Library</span></button>
+    <button data-part="help"><svg><use href="#i-circle-question-mark"/></svg><span>Help</span></button>
+    <button data-part="about"><svg><use href="#i-info"/></svg><span>About</span></button>
   </nav>
-  <div id="set-main">
-    <div class="bar"><button id="set-back" aria-label="All settings" title="All settings"><svg><use href="#i-chevron-left"/></svg></button><h2 id="set-name"></h2></div>
-    <div id="set-body" tabindex="0" role="group" aria-labelledby="set-name">
+  <div class="settings-main">
+    <div class="bar"><button class="settings-back" aria-label="All settings" title="All settings"><svg><use href="#i-chevron-left"/></svg></button><h2 id="set-name" class="settings-name"></h2></div>
+    <div class="settings-body" tabindex="0" role="group" aria-labelledby="set-name">
     <section data-page="reading">
       <fieldset class="viewset"><legend>Pages</legend><div class="seg" data-set="view"><button value="single">One</button><button value="double">Two</button></div></fieldset>
       <fieldset><legend>Page animation</legend><div class="seg" data-set="turn"><button value="turn">Turn</button><button value="slide">Slide</button></div></fieldset>
@@ -247,11 +190,11 @@
     </section>
     <section data-page="look">
       <fieldset><legend>Light</legend><div class="seg swatches" data-set="theme"><button value="auto"><svg><use href="#i-sun-moon"/></svg>Auto</button><button value="light">Day</button><button value="sepia">Sepia</button><button value="dark">Night</button></div></fieldset>
-      <div id="auto-light"><fieldset><legend>Change to Night</legend><div class="seg" data-set="when"><button value="both">System or sunset</button><button value="system">System</button><button value="sunset">Sunset</button><button value="times">Set times</button></div></fieldset>
+      <div id="auto-light"><fieldset><legend>Change to Night</legend><div class="seg pairs" data-set="when"><button value="both">System or sunset</button><button value="system">System</button><button value="sunset">Sunset</button><button value="times">Set times</button></div></fieldset>
         <div id="auto-times"><label>Night starts <input type="time" data-time="from"></label><label>Night ends <input type="time" data-time="to"></label></div><p id="auto-say" class="soft"></p></div>
       <h3>Text</h3>
       <div id="set-sample" aria-hidden="true"><p>The river moved slowly past the old houses. By evening the lamps were lit, and the traveller sat down to read.</p></div>
-      <fieldset><legend>Typeface</legend><div class="faces" data-set="font"></div></fieldset>
+      <fieldset><legend>Typeface</legend><div class="seg pairs" data-set="font"></div></fieldset>
       <div class="slide">Size <output data-out="size"></output><input data-range="size" type="range" min="12" max="36" step="1"></div>
       <div class="slide">Line height <output data-out="leading"></output><input data-range="leading" type="range" min="1.1" max="2.4" step="0.1"></div>
       <fieldset><legend>Page margins</legend><div class="seg" data-set="edge"><button value="narrow">Narrow</button><button value="normal">Normal</button><button value="wide">Wide</button></div></fieldset>
@@ -321,19 +264,19 @@
     </section>
     </div>
   </div>
-  <button id="set-close" aria-label="Close settings" title="Close settings"><svg><use href="#i-x"/></svg></button>
+  <button class="settings-close" aria-label="Close settings" title="Close settings"><svg><use href="#i-x"/></svg></button>
 </dialog>
-<dialog id="edit" aria-labelledby="edit-title"><form id="edit-form">
+<dialog id="edit" class="dialog" aria-labelledby="edit-title"><form id="edit-form">
   <div class="head"><h2 id="edit-title">Edit book</h2><button type="button" id="edit-close" aria-label="Close" title="Close"><svg><use href="#i-x"/></svg></button></div>
-  <label>Title <input id="edit-name" autocomplete="off" spellcheck="false"></label>
-  <label>Author <input id="edit-author" autocomplete="off" spellcheck="false" placeholder="Not known"></label>
+  <label class="field">Title <input id="edit-name" autocomplete="off" spellcheck="false"></label>
+  <label class="field">Author <input id="edit-author" autocomplete="off" spellcheck="false" placeholder="Not known"></label>
   <div class="field"><span id="edit-dir-name">Dewey subject</span><button type="button" id="edit-dir" class="choice" aria-haspopup="listbox" aria-expanded="false" aria-describedby="edit-dir-name"><svg><use href="#i-tag"/></svg><span></span><svg><use href="#i-chevron-down"/></svg></button></div>
   <div class="field ai"><button type="button" id="edit-ai" class="quiet"><svg><use href="#i-sparkles"/></svg><span>Suggest with AI</span></button><small id="edit-ai-note"></small></div>
   <p id="edit-say" role="status" hidden></p>
   <p class="file">Will be saved as <b id="edit-file"></b></p>
   <div class="ends"><button type="button" id="edit-no" class="quiet">Cancel</button><button id="edit-save" class="solid">Save</button></div>
 </form></dialog>
-<dialog id="dewey" aria-labelledby="dewey-title">
+<dialog id="dewey" class="dialog" aria-labelledby="dewey-title">
   <div class="head"><h2 id="dewey-title">About Dewey numbers</h2><button id="dewey-close" aria-label="Close" title="Close"><svg><use href="#i-x"/></svg></button></div>
   <div id="dewey-body" tabindex="0" role="group" aria-labelledby="dewey-title">
     <p>The Dewey Decimal system gives every subject a number, so books on the same subject stand together. Most public libraries use it. Quire uses the number at the start of a folder’s name.</p>
@@ -348,13 +291,7 @@
     <p class="small">Dewey and Dewey Decimal Classification are trademarks of OCLC. Quire is not connected with OCLC, and the names above are Quire’s own short labels.</p>
   </div>
 </dialog>
-<dialog id="ask" aria-labelledby="ask-title" aria-describedby="ask-text"><section>
-  <h2 id="ask-title"></h2>
-  <p id="ask-text"></p>
-  <div><button id="ask-other" class="quiet" hidden></button><button id="ask-no" class="quiet"></button><button id="ask-yes" class="solid"></button></div>
-</section></dialog>
 <div id="drop" hidden><div><svg aria-hidden="true"><use href="#i-inbox"/></svg><b></b><small></small></div></div>
-<div id="toast" role="status" hidden><span></span><button hidden></button></div>
 <input id="file" type="file" accept=".epub,.pdf,.mobi,.azw,.azw3,.fb2,.djvu,.cbz,.cbr,application/epub+zip,application/pdf" multiple hidden>
 <input id="dir" type="file" webkitdirectory hidden>
 </body>

@@ -1,0 +1,35 @@
+/* Dialog. Set --w to change the maximum width. */
+.dialog{width:min(var(--w,760px),calc(100% - 32px));max-height:min(720px,calc(100% - 32px));padding:0;border:0;border-radius:var(--r-dialog);background:var(--card);color:var(--ink);box-shadow:var(--lift-dialog)}
+.dialog::backdrop{background:#0006;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.dialog h2{font:600 22px/1.25 var(--serif);overflow-wrap:anywhere}
+.ask{--w:440px;max-height:calc(100% - 32px)}.ask section{padding:24px}.ask h2{text-wrap:balance}.ask p{margin:10px 0 24px;color:var(--soft);overflow-wrap:anywhere}
+.ask .ends{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}.ask .other{margin-right:auto}
+@media(max-width:480px){.ask .ends:has(.other:not([hidden])){flex-direction:column-reverse}.ask .ends:has(.other:not([hidden])) button{width:100%}}
+
+/* List that opens beside a button */
+.picker{position:fixed;inset:auto;margin:0;padding:0;border:0;border-radius:var(--r-pop);background:var(--card);color:var(--ink);box-shadow:var(--lift);overflow:hidden;flex-direction:column;opacity:0;transform:scale(.94);transition:opacity .16s,transform .2s var(--glide),display .2s allow-discrete,overlay .2s allow-discrete}
+.picker:popover-open{display:flex;opacity:1;transform:none;transition:opacity .18s,transform .45s var(--spring)}@starting-style{.picker:popover-open{opacity:0;transform:scale(.9)}}
+.menu-list{padding:6px;overflow:hidden auto;overscroll-behavior:contain;font:15px/1.45 system-ui,sans-serif}.menu-list button{flex:none;display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 14px;border-radius:var(--r-field);text-align:left}
+.menu-list button:is(:hover,:focus){background:var(--fill)}.menu-list button:focus-visible{outline-offset:-2px}.menu-list button span{flex:1;min-width:0;overflow-wrap:anywhere}
+.menu-list b,.menu-list small{display:block}.menu-list b{font-weight:600;font-size:15px}.menu-list small{font-size:12px;color:var(--soft)}.menu-list svg{width:18px;height:18px}.menu-list .chosen{color:var(--accent)}
+
+/* Toast */
+.toast{position:fixed;z-index:10;left:50%;bottom:96px;translate:-50% 0;background:var(--ink);color:var(--desk);padding:12px 18px;border-radius:var(--r-field);width:max-content;max-width:calc(100% - 32px);font:15px/1.45 system-ui,sans-serif}
+.toast[popover]{inset:auto auto 32px 50%;margin:0;border:0;overflow:visible}.toast:not([hidden]){display:flex;align-items:center;gap:10px}.toast span{min-width:0;overflow-wrap:anywhere}
+.toast button{min-height:32px;margin:-6px -8px -6px 0;padding:0 14px;font-weight:600;background:color-mix(in srgb,var(--desk) 20%,transparent)}.toast :focus-visible{outline-color:currentColor}
+
+/* Settings window: the parts are on the left, and the selected part is on the right. A phone shows one side at a time. */
+.settings{--w:860px;height:min(660px,calc(100% - 32px));max-height:none;overflow:hidden}.settings[open]{display:grid;grid-template-columns:216px minmax(0,1fr)}
+.settings-nav{display:flex;flex-direction:column;gap:4px;padding:20px 12px;background:var(--fill);min-height:0;overflow:hidden auto}.settings-nav h2{padding:0 12px 14px}
+.settings-nav button{justify-content:flex-start;gap:12px;padding:0 14px;border-radius:var(--r-field)}.settings-nav button:hover{background:none}.settings-nav button span{flex:1;text-align:left}.settings-nav button:focus-visible{outline-offset:-2px}
+.settings-nav button svg{transition:color .2s}.settings-nav [aria-current]{font-weight:600}.settings-nav [aria-current] svg{color:var(--accent)}.settings-nav .thumb{background:var(--card);border-radius:var(--r-field);box-shadow:0 1px 4px -1px var(--drop)}.settings-nav .more,.settings-back{display:none}
+.settings-main{display:flex;flex-direction:column;min-width:0;min-height:0}.settings-main .bar{flex:none;display:flex;align-items:center;min-height:44px;margin:12px 64px 6px 28px}.settings .settings-name{font:600 20px var(--serif)}
+.settings-close{position:absolute;top:12px;right:12px;padding:0}
+.settings-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:6px 28px 28px;border-radius:0 0 var(--r-dialog) 0}.settings-body:focus-visible{outline-offset:-4px}
+.settings-body>section>:is(fieldset,.slide){max-width:460px;margin-bottom:18px}.settings-body h3{font:600 18px var(--serif);margin:26px 0 8px}.settings-body>section>h3:first-child{margin-top:0}.settings-body p{color:var(--soft);font-size:14px;margin:0 0 12px}.settings-body .tile p{margin:0}
+@media(max-width:699px){
+  .settings{width:100%;height:100%;max-width:none;border-radius:0}.settings[open]{display:block}.settings:not(.in) .settings-main,.settings.in .settings-nav{display:none}
+  .settings-nav,.settings-main{height:100%;padding-top:max(8px,env(safe-area-inset-top))}.settings-nav{background:none}.settings-nav h2{line-height:44px;padding-left:16px}
+  .settings-nav button{min-height:54px;font-weight:400}.settings-nav .thumb{display:none}.settings-nav button svg{color:var(--accent)}.settings-nav button .more{display:block;color:var(--soft);width:18px}
+  .settings-back{display:inline-flex;padding:0}.settings-main .bar{margin:0 60px 6px 8px;gap:4px}.settings-body{padding:6px 20px max(28px,env(safe-area-inset-bottom));border-radius:0}.settings-close{top:max(8px,env(safe-area-inset-top));right:8px}
+}

@@ -1,0 +1,12 @@
+/* The page: reset, font, and background. The app controls the height and the scroll of its own layout. */
+*{box-sizing:border-box}[hidden]{display:none!important}
+:root{font:15px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--desk)}
+/* The background is fixed, so a long page keeps the same colors at each scroll position. */
+body{margin:0;min-height:100dvh;background:
+  radial-gradient(38vw 46vh at 5% 6%,color-mix(in srgb,#d9643a var(--spot),transparent),transparent),
+  radial-gradient(40vw 50vh at 4% 100%,color-mix(in srgb,#3f7f86 var(--spot),transparent),transparent),
+  radial-gradient(34vw 60vh at 102% 42%,color-mix(in srgb,#7a5aa8 var(--spot),transparent),transparent),var(--desk);background-attachment:fixed}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}.soft{color:var(--soft)}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+*{scrollbar-width:thin;scrollbar-color:var(--line) transparent}

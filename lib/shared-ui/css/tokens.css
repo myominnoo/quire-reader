@@ -1,0 +1,10 @@
+/* Colors, corners, and motion. Glass is for controls. Text that a person reads is on a solid surface. */
+:root{--spring:linear(0,.034,.117,.226,.345,.464,.574,.672,.757,.826,.882,.926,.959,.983,.999,1.01,1.016,1.019,1.02,1.019,1.017,1.015,1.013,1.011,1.008,1.006,1.005,1.003,1.002,1.001,1);--glide:cubic-bezier(.32,.72,0,1);--desk:#e4dfea;--page:#fff;--card:#fff;--ink:#2b1f33;--soft:#594d61;--line:#2b1f3324;--accent:#b03a1b;--on:#fff;--page-ink:#251c2b;
+  --glass:#ffffff8c;--firm:#ffffffe0;--hi:#ffffffe6;--lo:#ffffff59;--drop:#2b1f3338;--fill:#2b1f3314;--spot:34%;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  /* Corner sizes */
+  --r-item:12px;--r-field:14px;--r-tile:16px;--r-pop:20px;--r-button:22px;--r-panel:24px;--r-dialog:26px;
+  /* Shadows of surfaces that open above the page */
+  --lift:0 0 0 .5px var(--line),0 18px 44px -14px var(--drop);--lift-dialog:inset 0 1px 0 var(--lo),0 0 0 .5px var(--line),0 30px 80px -20px #0008}
+[data-theme=sepia]{--desk:#dbc8a4;--page:#f6ebd3;--card:#fbf3e0;--ink:#432f20;--soft:#6a4f38;--line:#432f2029;--accent:#963915;--page-ink:#432f20;--glass:#fff6e08c;--firm:#fdf5e3e0;--hi:#fffaeee6;--lo:#fffaee59;--drop:#432f203d;--fill:#432f2017;--spot:36%}
+[data-theme=dark]{--desk:#120d16;--page:#1f1925;--card:#2a2231;--ink:#ece5f0;--soft:#bcb0c3;--line:#ffffff24;--accent:#f5a081;--on:#24120b;--page-ink:#d9d0de;--glass:#2e2538a6;--firm:#2c2434e6;--hi:#ffffff42;--lo:#ffffff14;--drop:#0009;--fill:#ffffff1a;--spot:36%;color-scheme:dark}

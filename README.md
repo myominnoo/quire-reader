@@ -164,9 +164,7 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/store.js`: IndexedDB, for browsers without folder access
 - `js/organise.js`: the Organise page
 - `js/edit.js`: the Edit book dialog
-- `js/steps.js`: the minus and plus buttons beside sliders
 - `js/lookup.js`: opens a selected word in an online dictionary
-- `js/menu.js`: the small menu for reading status
 - `js/picker.js`: the searchable subject list
 - `js/catalog.js`: suggestions, Open Library, AI cataloguing, duplicates
 - `js/names.js`: works out author and title from a file
@@ -179,24 +177,24 @@ To use it on a phone, host the folder on any static HTTPS host. Service workers 
 - `js/annotate.js`: highlights and notes
 - `js/lock.js`: the reading lock
 - `js/time.js`: counts reading time and keeps it
-- `js/sky.js`, `js/places.js`: sunset, worked out from the time zone
 - `js/streak.js`: dates, goals and streaks
 - `js/timepage.js`: reading time on the Home page, and Goals settings
 - `js/focus.js`: the focus timer
-- `js/settings.js`: the Settings window
+- `js/settings.js`: what is in the Settings window
+- `js/arrive.js`: how Home comes in, one part after another
+- `js/dom.js`: the few helpers that every part uses
 - `js/chat.js`: Ask AI panel
 - `js/shortcuts.js`: key names and the list of shortcuts
 - `js/cloud.js`: Claude and ChatGPT, with your own API key
 - `js/notefile.js`: reads and writes the notes files
 - `js/export.js`: the Markdown format, with page and CFI
-- `js/motion.js`: shared animation, skipped when Reduce Motion is on
-- `js/dialog.js`: the one dialog used for every question
 - `js/text.js`: light formatting for AI answers and notes
 - `js/bridge.js`: link to the local bridge
 - `js/version.js`: the version number; raise it with every release
 - `sw.js`: the offline cache, named after the version
-- `tools/build_places.py`: regenerates `js/places.js`
 - `tools/build_assets.py`: regenerates the PNG icons and bundled guide
+- `lib/shared-ui`: the shared interface: colours, buttons, dialogs, menus, messages, motion, light and most icons. It is a copy, so do not change it here
+- `tests/browser.py`: checks the files, then uses Quire in Chrome with made-up books. Run `python3 tests/browser.py`; it needs Python 3 and Chrome
 
 PDF.js 6.5.438 is in `lib/pdfjs-6.5.438` (Apache License 2.0; its fonts and decoders carry their own licences beside them). To update it, copy the new files into a folder named after the version, regenerate `files.json`, and change the folder name in `js/pdf.js` and `sw.js`.
 

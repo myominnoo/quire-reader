@@ -1,0 +1,22 @@
+/* Motion. An element opens with a soft spring and closes more quickly. */
+dialog,dialog::backdrop{transition:opacity .2s,transform .22s var(--glide),display .22s allow-discrete,overlay .22s allow-discrete;opacity:0}dialog{transform:scale(.94)}dialog[open],dialog[open]::backdrop{opacity:1}dialog[open]{transform:none;transition:opacity .22s,transform .5s var(--spring)}
+@starting-style{dialog[open],dialog[open]::backdrop{opacity:0}dialog[open]{transform:scale(.9)}}
+.toast{transition:opacity .2s,transform .22s var(--glide),display .22s allow-discrete}.toast:not([hidden]){transition:opacity .22s,transform .5s var(--spring)}
+.toast[hidden]{opacity:0;transform:translateY(16px) scale(.96)}@starting-style{.toast:not([hidden]){opacity:0;transform:translateY(22px) scale(.94)}}
+
+/* A highlight that moves between the buttons of a group. glide() in motion.js controls it. */
+.glides{position:relative;isolation:isolate}.thumb{position:absolute;left:0;top:0;z-index:-1;border-radius:var(--r-button);opacity:0;pointer-events:none;transition:transform .48s var(--spring),width .48s var(--spring),height .3s var(--glide),opacity .2s}
+
+/* The light button. The icons are on top of each other, and they turn when the light changes. */
+[data-light]{display:inline-grid}[data-light] svg{grid-area:1/1;opacity:0;transform:rotate(-80deg) scale(.4);transition:opacity .25s,transform .55s var(--spring)}
+[data-mode=auto] .l-auto,[data-mode=light] .l-light,[data-mode=sepia] .l-sepia,[data-mode=dark] .l-dark{opacity:1;transform:none}
+
+/* New content moves up a small distance. */
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}.rise{animation:rise .32s var(--glide) backwards}
+@media(min-width:700px){.settings-body>section{animation:rise .32s var(--glide) backwards}}
+
+/* A change of the full page. swap() in motion.js controls it. */
+::view-transition{pointer-events:none}::view-transition-group(root){animation-duration:.42s}::view-transition-old(root),::view-transition-new(root){animation-duration:.36s;animation-timing-function:ease}
+::view-transition-group(shared){animation-duration:.52s;animation-timing-function:var(--glide)}::view-transition-old(shared),::view-transition-new(shared){width:100%;height:100%;object-fit:cover;object-position:top;animation-duration:.34s}::view-transition-image-pair(shared){border-radius:var(--r-tile);overflow:hidden}
+
+@media(prefers-reduced-motion:reduce){*,::before,::after,::backdrop{transition:none!important;animation:none!important}}
